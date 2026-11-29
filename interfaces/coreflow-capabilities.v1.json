@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "project": "Umbrella Project",
+  "target_partner": "CoreFlow Engine v6.1.3+",
+  "device": {
+    "marketing_name": "Redmi Note 15 5G",
+    "codename": "kunzite",
+    "board": "parrot",
+    "kmi_family": "android15-6.6",
+    "kmi_generation": 8,
+    "page_size_bytes": 4096
+  },
+  "sysfs": {
+    "root": "/sys/kernel/umbrella",
+    "version_node": "/sys/kernel/umbrella/version",
+    "capabilities_node": "/sys/kernel/umbrella/capabilities",
+    "permissions": "0444",
+    "format": "key=value_lines",
+    "write_endpoints_exposed": false
+  },
+  "kmi_invariants": {
+    "kmi_safe": true,
+    "modifies_gki_defconfig": false,
+    "modifies_public_headers": false,
+    "exports_added": 0,
+    "module_sig_protect_retained": true
+  },
+  "gki_capabilities": [
+    {
+      "key": "schema_version",
+      "expected_value": "1",
+      "description": "Umbrella-CoreFlow read-only capability contract version"
+    },
+    {
+      "key": "kmi_safe",
+      "expected_value": "1",
+      "description": "Built without altering GKI KMI struct layouts or exported symbol CRCs"
+    },
+    {
+      "key": "uclamp_task",
+      "kconfig": "CONFIG_UCLAMP_TASK",
+      "description": "Per-TID utilization clamping (used by CoreFlow Per-TID UClamp)"
+    },
+    {
+      "key": "uclamp_task_group",
+      "kconfig": "CONFIG_UCLAMP_TASK_GROUP",
+      "description": "Cgroup utilization clamping for top-app/foreground/background"
+    },
+    {
+      "key": "schedstats",
+      "kconfig": "CONFIG_SCHEDSTATS",
+      "description": "Scheduler runqueue delay telemetry (/proc/schedstat)"
+    },
+    {
+      "key": "psi",
+      "kconfig": "CONFIG_PSI",
+      "description": "Pressure Stall Information (/proc/pressure/{cpu,io,memory})"
+    },
+    {
+      "key": "lru_gen",
+      "kconfig": "CONFIG_LRU_GEN",
+      "description": "Multi-Gen LRU page reclaim (/sys/kernel/mm/lru_gen/enabled)"
+    },
+    {
+      "key": "tcp_bbr",
+      "kconfig": "CONFIG_TCP_CONG_BBR",
+      "description": "BBR TCP congestion control available in kernel"
+    },
+    {
+      "key": "ufs_hcd",
+      "kconfig": "CONFIG_SCSI_UFSHCD",
+      "description": "UFS host controller driver support"
+    },
+    {
+      "key": "zram_writeback",
+      "kconfig": "CONFIG_ZRAM_WRITEBACK",
+      "description": "ZRAM writeback and multi-compression support"
+    },
+    {
+      "key": "bypass_charging_gki",
+      "expected_value": "0",
+      "description": "GKI core never fakes vendor PMIC bypass support; discover vendor node at runtime"
+    },
+    {
+      "key": "frame_p99_native_gki",
+      "expected_value": "0",
+      "description": "Display CRTC lives in vendor msm_drm module, not GKI core"
+    },
+    {
+      "key": "memory_bus_devfreq_gki",
+      "expected_value": "0",
+      "description": "DDR/LLCC bus scaling lives in vendor qcom bus_dcvs, not GKI core"
+    }
+  ],
+  "vendor_runtime_discovery": [
+    {
+      "id": "qcom_battery_bypass",
+      "driver_source": "msm-kernel/drivers/power/supply/qti_battery_charger.c",
+      "candidate_paths": [
+        "/sys/class/qcom-battery/input_suspend",
+        "/sys/class/qcom-battery/charge_control_en",
+        "/sys/class/qcom-battery/night_charging"
+      ],
+      "discovery_required": true,
+      "notes": "Stock kunzite qti_battery_charger registers CLASS_ATTR_RW on /sys/class/qcom-battery rather than /sys/class/power_supply/battery."
+    },
+    {
+      "id": "qcom_bus_dcvs",
+      "driver_source": "msm-kernel/drivers/soc/qcom/dcvs/dcvs.c",
+      "candidate_paths": [
+        "/sys/devices/system/cpu/bus_dcvs/DDR",
+        "/sys/devices/system/cpu/bus_dcvs/LLCC"
+      ],
+      "discovery_required": true,
+      "notes": "Qualcomm SM6475 exposes DDR/LLCC scaling via qcom bus_dcvs rather than /sys/class/devfreq."
+    },
+    {
+      "id": "sde_measured_fps",
+      "driver_source": "vendor msm_drm",
+      "candidate_paths": [
+        "/sys/class/drm/card0/sde-crtc-0/measured_fps"
+      ],
+      "discovery_required": true,
+      "notes": "Average measured FPS is provided by vendor SDE CRTC; per-frame p99 requires vendor display or userspace SurfaceFlinger/FrameTimeline telemetry."
+    }
+  ],
+  "safety": {
+    "kernel_dependency_required": false,
+    "coreflow_dependency_required": false,
+    "fail_closed_on_missing_node": true,
+    "hardware_boot_tested": false,
+    "flash_approved": false
+  }
+}

@@ -1,0 +1,104 @@
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -67,3 +67,4 @@ obj-$(CONFIG_TPS6594_ESM)	+= tps6594-esm.o
+ obj-$(CONFIG_TPS6594_PFSM)	+= tps6594-pfsm.o
+ obj-$(CONFIG_UID_SYS_STATS)	+= uid_sys_stats.o
+ obj-$(CONFIG_PKVM_SMC_FILTER)  += pkvm-smc/
++obj-y				+= umbrella_coreflow.o
+diff --git a/drivers/misc/umbrella_coreflow.c b/drivers/misc/umbrella_coreflow.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/misc/umbrella_coreflow.c
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Umbrella Project read-only capability telemetry for optional CoreFlow
++ * Engine runtime discovery (/sys/kernel/umbrella/{version,capabilities}).
++ *
++ * KMI-safety invariants:
++ * - No Kconfig/gki_defconfig modifications.
++ * - No header or struct layout modifications.
++ * - No exported symbols (zero Module.symvers delta).
++ * - Strictly read-only (0444) sysfs attributes; fail-safe late_initcall.
++ */
++
++#include <linux/init.h>
++#include <linux/kconfig.h>
++#include <linux/kobject.h>
++#include <linux/printk.h>
++#include <linux/sysfs.h>
++
++#define UMBRELLA_COREFLOW_SCHEMA_VERSION 1
++
++static struct kobject *umbrella_kobj;
++
++static ssize_t version_show(struct kobject *kobj,
++			    struct kobj_attribute *attr, char *buf)
++{
++	return sysfs_emit(buf, "%d\n", UMBRELLA_COREFLOW_SCHEMA_VERSION);
++}
++
++static ssize_t capabilities_show(struct kobject *kobj,
++				 struct kobj_attribute *attr, char *buf)
++{
++	return sysfs_emit(
++		buf,
++		"schema_version=%d\n"
++		"kernel_provider=umbrella\n"
++		"kmi_safe=1\n"
++		"uclamp_task=%d\n"
++		"uclamp_task_group=%d\n"
++		"schedstats=%d\n"
++		"psi=%d\n"
++		"lru_gen=%d\n"
++		"tcp_bbr=%d\n"
++		"ufs_hcd=%d\n"
++		"zram_writeback=%d\n"
++		"bypass_charging_gki=0\n"
++		"frame_p99_native_gki=0\n"
++		"memory_bus_devfreq_gki=0\n",
++		UMBRELLA_COREFLOW_SCHEMA_VERSION,
++		IS_ENABLED(CONFIG_UCLAMP_TASK),
++		IS_ENABLED(CONFIG_UCLAMP_TASK_GROUP),
++		IS_ENABLED(CONFIG_SCHEDSTATS),
++		IS_ENABLED(CONFIG_PSI),
++		IS_ENABLED(CONFIG_LRU_GEN),
++		IS_ENABLED(CONFIG_TCP_CONG_BBR),
++		IS_ENABLED(CONFIG_SCSI_UFSHCD),
++		IS_ENABLED(CONFIG_ZRAM_WRITEBACK));
++}
++
++static struct kobj_attribute umbrella_version_attr = __ATTR_RO(version);
++static struct kobj_attribute umbrella_capabilities_attr = __ATTR_RO(capabilities);
++
++static struct attribute *umbrella_attrs[] = {
++	&umbrella_version_attr.attr,
++	&umbrella_capabilities_attr.attr,
++	NULL,
++};
++
++static const struct attribute_group umbrella_attr_group = {
++	.attrs = umbrella_attrs,
++};
++
++static int __init umbrella_coreflow_init(void)
++{
++	int ret;
++
++	umbrella_kobj = kobject_create_and_add("umbrella", kernel_kobj);
++	if (!umbrella_kobj) {
++		pr_warn("umbrella_coreflow: failed to create /sys/kernel/umbrella\n");
++		return 0;
++	}
++
++	ret = sysfs_create_group(umbrella_kobj, &umbrella_attr_group);
++	if (ret) {
++		pr_warn("umbrella_coreflow: sysfs group creation failed (%d)\n", ret);
++		kobject_put(umbrella_kobj);
++		umbrella_kobj = NULL;
++	}
++
++	return 0;
++}
++late_initcall(umbrella_coreflow_init);
