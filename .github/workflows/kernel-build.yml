@@ -91,6 +91,7 @@ jobs:
         run: |
           python3 tools/validate_foundation.py
           python3 tools/validate_device_baseline.py
+          python3 tools/validate_coreflow_contract.py
           python3 tools/source_audit.py
           python3 tools/validate_regions.py
 

@@ -24,8 +24,18 @@
     {
       "code": "IDXM",
       "name": "Indonesia",
-      "status": "planned",
-      "firmwares": []
+      "status": "reference_only",
+      "firmwares": [
+        {
+          "version": "OS3.0.303.0.WPQIDXM",
+          "observed_model": "25098RA98G",
+          "observed_kernel": "6.6.118-android15-8-ge56cf6b09cca-ab15511674-4k",
+          "source_verified": false,
+          "build_verified": false,
+          "boot_verified": false,
+          "vendor_modules_verified": false
+        }
+      ]
     },
     {
       "code": "CNXM",

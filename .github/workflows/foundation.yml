@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate foundation metadata
         run: python3 tools/validate_foundation.py
+      - name: Validate CoreFlow capability contract & KMI-safe patch
+        run: python3 tools/validate_coreflow_contract.py
       - name: Run build and ABI regression tests
         run: python3 -m unittest discover -s tests -v
 

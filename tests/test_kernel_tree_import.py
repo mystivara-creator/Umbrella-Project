@@ -64,6 +64,12 @@ def create_synthetic_upstream_kernel_repo(path: Path, sublevel: int = 118, inclu
         ".rustfmt.toml": "edition = \"2021\"\n",
         "arch/arm64/Makefile": "# arm64 Makefile\n",
         "drivers/Makefile": "# drivers Makefile\n",
+        "drivers/misc/Makefile": (
+            "obj-$(CONFIG_TPS6594_ESM)\t+= tps6594-esm.o\n"
+            "obj-$(CONFIG_TPS6594_PFSM)\t+= tps6594-pfsm.o\n"
+            "obj-$(CONFIG_UID_SYS_STATS)\t+= uid_sys_stats.o\n"
+            "obj-$(CONFIG_PKVM_SMC_FILTER)  += pkvm-smc/\n"
+        ),
         "include/linux/kernel.h": "/* kernel.h */\n",
         "kernel/sched/core.c": "/* scheduler core */\n",
         "mm/vmscan.c": "/* memory reclaim */\n",
