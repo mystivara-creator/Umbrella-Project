@@ -31,7 +31,7 @@ VERIFIED_BAZEL_TARGETS = [
     {
         "label": "//common:kernel_aarch64",
         "rule": "kernel_build (GKI core)",
-        "role": "Builds Linux 6.6.118-android15-8 core Image, System.map, and frozen KMI Module.symvers from AOSP common@e56cf6b09cca",
+        "role": "Builds Linux 6.6.118-android15-8 core Image, System.map, and frozen KMI Module.symvers from AOSP common@c4127a25dcf3",
     },
     {
         "label": "//common:kernel_aarch64_images",
@@ -199,7 +199,7 @@ async def status() -> dict[str, Any]:
         (ROOT / "config/sources/kernel-source.json").read_text(encoding="utf-8")
     )
     device_baseline = json.loads(
-        (ROOT / "config/devices/kunzite-global.json").read_text(encoding="utf-8")
+        (ROOT / "config/devices/kunzite-china.json").read_text(encoding="utf-8")
     )
     wf_raw = (ROOT / ".github/workflows/kernel-build.yml").read_text(encoding="utf-8")
     wf_parsed = yaml.safe_load(wf_raw)

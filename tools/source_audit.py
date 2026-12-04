@@ -16,7 +16,7 @@ REQUIRED_COMPONENTS = (
 
 
 def audit_source_manifest(data: dict) -> None:
-    if data.get("device") != "kunzite_global":
+    if data.get("device") not in ("kunzite", "kunzite_global", "kunzite_china"):
         raise ValueError("Invalid device identifier")
     observed = data.get("kernel_release_observed", "")
     if not observed.startswith("6.6.118-android15-8-"):
