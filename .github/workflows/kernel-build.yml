@@ -216,7 +216,6 @@ jobs:
           COMMON_FLAGS=(
             --config=stamp
             --extra_git_project=common
-            --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment
             --nokmi_symbol_list_strict_mode
             --disk_cache="$BAZEL_DISK_CACHE"
             --jobs=4
@@ -234,6 +233,7 @@ jobs:
           echo "=== Stage 1/3: Building core GKI //common:kernel_aarch64 + //common:kernel_aarch64_images ==="
           tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
             "${COMMON_FLAGS[@]}" \
+            --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment \
             //common:kernel_aarch64 \
             //common:kernel_aarch64_images
 
