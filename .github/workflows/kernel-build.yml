@@ -129,12 +129,9 @@ jobs:
             --min-free-gb 24
           mkdir -p "$KLEAF_WS/umbrella_config"
           cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
-          # Final 6.6.144-Umbrella-Mystivara boot-only config (no system_dlkm/vbmeta touch; dm-verity stays enforcing):
-          # - Keep system_dlkm modules modular (=m) so ARM64 hdr_image_size stays safely under 36 MiB Qualcomm ABL limit
-          # - Disable CONFIG_MODULE_SIG_PROTECT so /vendor/bin/system_dlkm_modprobe.sh loads all 96 stock system_dlkm modules
+          # Final 6.6.144-Umbrella-Mystivara boot-only fragment
           CONFIG_LOCALVERSION="-Umbrella-Mystivara"
           # CONFIG_MODULE_SIG_PROTECT is not set
-          # F3 Iteration 1 (KMI-safe): default TCP congestion control -> BBR
           CONFIG_DEFAULT_BBR=y
           CONFIG_DEFAULT_TCP_CONG="bbr"
           EOF
