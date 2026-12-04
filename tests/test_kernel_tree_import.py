@@ -116,7 +116,7 @@ class KernelTreeImportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             upstream_common = tmp_path / "upstream-common"
-            common_sha = create_synthetic_upstream_kernel_repo(upstream_common, sublevel=118)
+            common_sha = create_synthetic_upstream_kernel_repo(upstream_common, sublevel=144)
 
             umbrella_repo = tmp_path / "Umbrella-Project"
             clone_umbrella_fixture(umbrella_repo, override_common_sha=common_sha)
@@ -129,7 +129,7 @@ class KernelTreeImportTests(unittest.TestCase):
             )
             self.assertEqual(summary["role"], "common_kernel")
             self.assertEqual(summary["upstream_commit"], common_sha)
-            self.assertEqual(summary["linux_version"], "6.6.118")
+            self.assertEqual(summary["linux_version"], "6.6.144")
 
             # Verify Umbrella files and imported Linux kernel directories coexist cleanly
             self.assertEqual((umbrella_repo / "README.md").read_text(encoding="utf-8"), original_readme)
