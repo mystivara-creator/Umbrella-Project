@@ -237,15 +237,7 @@ jobs:
             //common:kernel_aarch64 \
             //common:kernel_aarch64_images
 
-          echo "=== Stage 2/3: Building vendor //msm-kernel:kunzite_${TARGET_VARIANT} + _images ==="
-          tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
-            "${COMMON_FLAGS[@]}" \
-            "//msm-kernel:kunzite_${TARGET_VARIANT}" \
-            "//msm-kernel:kunzite_${TARGET_VARIANT}_images"
-
-          echo "=== Stage 3/3: Collecting artifacts into $DIST_DIR ==="
           GKI_BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment bazel-bin)"
-          BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" bazel-bin)"
           cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/Image" "$DIST_DIR/"
           if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/Image.lz4" ]; then
             cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/Image.lz4" "$DIST_DIR/"
@@ -253,8 +245,6 @@ jobs:
           if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/System.map" ]; then
             cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/System.map" "$DIST_DIR/"
           fi
-          # Kleaf kernel_build does not guarantee hidden .config in bazel-bin.
-          # Preserve the build outputs and let artifact verification report gaps.
           for spec in ".config:gki.config" "Module.symvers:gki.Module.symvers"; do
             src="${spec%%:*}"
             dst="${spec#*:}"
@@ -264,7 +254,6 @@ jobs:
               echo "::warning::GKI $src is not exposed in bazel-bin; not copying $dst"
             fi
           done
-
           for img in boot.img init_boot.img system_dlkm.ext4.img system_dlkm.erofs.img; do
             found="$(find "$GKI_BAZEL_BIN/common" -maxdepth 3 -name "$img" | head -n 1 || true)"
             if [ -n "$found" ]; then
@@ -272,6 +261,29 @@ jobs:
             fi
           done
 
+          echo "=== Stage 1/3 Binary Guard (banner, <36 MiB ABL limit, IKCFG) ==="
+          python3 - "$DIST_DIR/Image" <<'PYEOF'
+          import gzip, pathlib, struct, sys
+          b = pathlib.Path(sys.argv[1]).read_bytes()
+          _, img_size, _ = struct.unpack_from("<QQQ", b, 8)
+          print(f"Image file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB")
+          assert b"6.6.144-Umbrella-Mystivara" in b, "Missing 6.6.144-Umbrella-Mystivara banner"
+          assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
+          st = b.find(b"IKCFG_ST"); ed = b.find(b"IKCFG_ED", st)
+          cfg = set(gzip.decompress(b[st+8:ed]).decode().splitlines())
+          for req in ('CONFIG_LOCALVERSION="-Umbrella-Mystivara"', '# CONFIG_MODULE_SIG_PROTECT is not set', 'CONFIG_KSU=y', 'CONFIG_DEFAULT_BBR=y'):
+              assert req in cfg, f"Missing expected IKCFG line: {req}"
+          print("Stage 1 Binary Guard: PASS")
+          PYEOF
+
+          echo "=== Stage 2/3: Building vendor //msm-kernel:kunzite_${TARGET_VARIANT} + _images ==="
+          tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
+            "${COMMON_FLAGS[@]}" \
+            "//msm-kernel:kunzite_${TARGET_VARIANT}" \
+            "//msm-kernel:kunzite_${TARGET_VARIANT}_images"
+
+          echo "=== Stage 3/3: Collecting vendor artifacts into $DIST_DIR ==="
+          BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" bazel-bin)"
           VENDOR_OUT="$BAZEL_BIN/msm-kernel/kunzite_${TARGET_VARIANT}"
           for filename in .config Module.symvers; do
             if [ -f "$VENDOR_OUT/$filename" ]; then
