@@ -244,28 +244,29 @@ jobs:
             "//msm-kernel:kunzite_${TARGET_VARIANT}_images"
 
           echo "=== Stage 3/3: Collecting artifacts into $DIST_DIR ==="
+          GKI_BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment bazel-bin)"
           BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" bazel-bin)"
-          cp -Lf "$BAZEL_BIN/common/kernel_aarch64/Image" "$DIST_DIR/"
-          if [ -f "$BAZEL_BIN/common/kernel_aarch64/Image.lz4" ]; then
-            cp -Lf "$BAZEL_BIN/common/kernel_aarch64/Image.lz4" "$DIST_DIR/"
+          cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/Image" "$DIST_DIR/"
+          if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/Image.lz4" ]; then
+            cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/Image.lz4" "$DIST_DIR/"
           fi
-          if [ -f "$BAZEL_BIN/common/kernel_aarch64/System.map" ]; then
-            cp -Lf "$BAZEL_BIN/common/kernel_aarch64/System.map" "$DIST_DIR/"
+          if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/System.map" ]; then
+            cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/System.map" "$DIST_DIR/"
           fi
           # Kleaf kernel_build does not guarantee hidden .config in bazel-bin.
           # Preserve the build outputs and let artifact verification report gaps.
           for spec in ".config:gki.config" "Module.symvers:gki.Module.symvers"; do
             src="${spec%%:*}"
             dst="${spec#*:}"
-            if [ -f "$BAZEL_BIN/common/kernel_aarch64/$src" ]; then
-              cp -Lf "$BAZEL_BIN/common/kernel_aarch64/$src" "$DIST_DIR/$dst"
+            if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/$src" ]; then
+              cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/$src" "$DIST_DIR/$dst"
             else
               echo "::warning::GKI $src is not exposed in bazel-bin; not copying $dst"
             fi
           done
 
           for img in boot.img init_boot.img system_dlkm.ext4.img system_dlkm.erofs.img; do
-            found="$(find "$BAZEL_BIN/common" -maxdepth 3 -name "$img" | head -n 1 || true)"
+            found="$(find "$GKI_BAZEL_BIN/common" -maxdepth 3 -name "$img" | head -n 1 || true)"
             if [ -n "$found" ]; then
               cp -Lf "$found" "$DIST_DIR/"
             fi
