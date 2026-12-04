@@ -129,20 +129,11 @@ jobs:
             --min-free-gb 24
           mkdir -p "$KLEAF_WS/umbrella_config"
           cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
-          # F3 Boot-Only Built-In (no system_dlkm or vbmeta touch; dm-verity stays enforcing):
-          CONFIG_LOCALVERSION="-Umbrella-Mystivara-4k"
-          # Built-in essential GKI modules normally loaded from /system_dlkm
-          CONFIG_ZSMALLOC=y
-          CONFIG_ZRAM=y
-          CONFIG_RFKILL=y
-          CONFIG_BT=y
-          CONFIG_BT_HIDP=y
-          CONFIG_BT_RFCOMM=y
-          CONFIG_BT_HCIUART=y
-          CONFIG_BT_HCIBTSDIO=y
-          CONFIG_BT_QCA=y
-          CONFIG_BT_BCM=y
-          CONFIG_NFC=y
+          # Final 6.6.144-Umbrella-Mystivara boot-only config (no system_dlkm/vbmeta touch; dm-verity stays enforcing):
+          # - Keep system_dlkm modules modular (=m) so ARM64 hdr_image_size stays safely under 36 MiB Qualcomm ABL limit
+          # - Disable CONFIG_MODULE_SIG_PROTECT so /vendor/bin/system_dlkm_modprobe.sh loads all 96 stock system_dlkm modules
+          CONFIG_LOCALVERSION="-Umbrella-Mystivara"
+          # CONFIG_MODULE_SIG_PROTECT is not set
           # F3 Iteration 1 (KMI-safe): default TCP congestion control -> BBR
           CONFIG_DEFAULT_BBR=y
           CONFIG_DEFAULT_TCP_CONG="bbr"
@@ -150,27 +141,10 @@ jobs:
           cat > "$KLEAF_WS/umbrella_config/BUILD.bazel" <<'EOF'
           exports_files(["gki_stock_compat.fragment"])
           EOF
-          # Remove built-in modules from common/modules.bzl so Kleaf module_implicit_outs stays valid
-          python3 - "$KLEAF_WS/common/modules.bzl" <<'PYEOF'
-          import pathlib, sys
-          p = pathlib.Path(sys.argv[1])
-          builtins = (
-              '"mm/zsmalloc.ko"',
-              '"drivers/block/zram/zram.ko"',
-              '"net/rfkill/rfkill.ko"',
-              '"net/bluetooth/bluetooth.ko"',
-              '"net/bluetooth/hidp/hidp.ko"',
-              '"net/bluetooth/rfcomm/rfcomm.ko"',
-              '"drivers/bluetooth/btbcm.ko"',
-              '"drivers/bluetooth/btqca.ko"',
-              '"drivers/bluetooth/btsdio.ko"',
-              '"drivers/bluetooth/hci_uart.ko"',
-              '"net/nfc/nfc.ko"',
-          )
-          lines = [l for l in p.read_text(encoding="utf-8").splitlines(True) if not any(b in l for b in builtins)]
-          p.write_text("".join(lines), encoding="utf-8")
-          PYEOF
-          # Stamp official Umbrella@Mystivara identity in /proc/version while keeping uname -r clean
+          # Produce concise 6.6.144-Umbrella-Mystivara release string for common while keeping msm-kernel untouched
+          sed -i 's/echo \$scmversion/if [ "$KERNEL_DIR" = "common" ]; then echo ""; else echo $scmversion; fi/' \
+            "$KLEAF_WS/build/kernel/kleaf/impl/stamp.bzl"
+          # Stamp official Umbrella@Mystivara identity in /proc/version
           sed -i 's/export KBUILD_BUILD_USER=kleaf/export KBUILD_BUILD_USER=Umbrella\n          export KBUILD_BUILD_HOST=Mystivara/' \
             "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
           # Keep common/ git status clean for --config=stamp after applying verified KMI-safe Umbrella patches
