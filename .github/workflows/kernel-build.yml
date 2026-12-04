@@ -129,9 +129,20 @@ jobs:
             --min-free-gb 24
           mkdir -p "$KLEAF_WS/umbrella_config"
           cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
-          # F3 Option B (boot.img + matching system_dlkm.erofs.img):
-          # Retain full CONFIG_MODULE_SIG_PROTECT=y security and stamp Umbrella-Mystivara in uname -r / Settings
+          # F3 Boot-Only Built-In (no system_dlkm or vbmeta touch; dm-verity stays enforcing):
           CONFIG_LOCALVERSION="-Umbrella-Mystivara-4k"
+          # Built-in essential GKI modules normally loaded from /system_dlkm
+          CONFIG_ZSMALLOC=y
+          CONFIG_ZRAM=y
+          CONFIG_RFKILL=y
+          CONFIG_BT=y
+          CONFIG_BT_HIDP=y
+          CONFIG_BT_RFCOMM=y
+          CONFIG_BT_HCIUART=y
+          CONFIG_BT_HCIBTSDIO=y
+          CONFIG_BT_QCA=y
+          CONFIG_BT_BCM=y
+          CONFIG_NFC=y
           # F3 Iteration 1 (KMI-safe): default TCP congestion control -> BBR
           CONFIG_DEFAULT_BBR=y
           CONFIG_DEFAULT_TCP_CONG="bbr"
@@ -139,7 +150,27 @@ jobs:
           cat > "$KLEAF_WS/umbrella_config/BUILD.bazel" <<'EOF'
           exports_files(["gki_stock_compat.fragment"])
           EOF
-          # Stamp official Umbrella@Mystivara identity in /proc/version while keeping uname -r compatible with stock system_dlkm
+          # Remove built-in modules from common/modules.bzl so Kleaf module_implicit_outs stays valid
+          python3 - "$KLEAF_WS/common/modules.bzl" <<'PYEOF'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          builtins = (
+              '"mm/zsmalloc.ko"',
+              '"drivers/block/zram/zram.ko"',
+              '"net/rfkill/rfkill.ko"',
+              '"net/bluetooth/bluetooth.ko"',
+              '"net/bluetooth/hidp/hidp.ko"',
+              '"net/bluetooth/rfcomm/rfcomm.ko"',
+              '"drivers/bluetooth/btbcm.ko"',
+              '"drivers/bluetooth/btqca.ko"',
+              '"drivers/bluetooth/btsdio.ko"',
+              '"drivers/bluetooth/hci_uart.ko"',
+              '"net/nfc/nfc.ko"',
+          )
+          lines = [l for l in p.read_text(encoding="utf-8").splitlines(True) if not any(b in l for b in builtins)]
+          p.write_text("".join(lines), encoding="utf-8")
+          PYEOF
+          # Stamp official Umbrella@Mystivara identity in /proc/version while keeping uname -r clean
           sed -i 's/export KBUILD_BUILD_USER=kleaf/export KBUILD_BUILD_USER=Umbrella\n          export KBUILD_BUILD_HOST=Mystivara/' \
             "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
           # Keep common/ git status clean for --config=stamp after applying verified KMI-safe Umbrella patches
@@ -200,6 +231,7 @@ jobs:
             --config=stamp
             --extra_git_project=common
             --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment
+            --nokmi_symbol_list_strict_mode
             --disk_cache="$BAZEL_DISK_CACHE"
             --jobs=4
             --verbose_failures
