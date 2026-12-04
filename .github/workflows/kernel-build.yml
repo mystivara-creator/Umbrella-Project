@@ -93,6 +93,14 @@ jobs:
             --workspace "$KLEAF_WS" \
             --jobs 4 \
             --min-free-gb 24
+          mkdir -p "$KLEAF_WS/umbrella_config"
+          cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
+          # Allow stock Google-signed system_dlkm GKI modules to load on boot-only Umbrella GKI builds
+          # CONFIG_MODULE_SIG_PROTECT is not set
+          EOF
+          cat > "$KLEAF_WS/umbrella_config/BUILD.bazel" <<'EOF'
+          exports_files(["gki_stock_compat.fragment"])
+          EOF
           cat "$KLEAF_WS/workspace-provenance.json"
 
       - name: Verify Bazel target graph for kunzite
@@ -140,12 +148,17 @@ jobs:
       - name: Compile ARM64 GKI + Qualcomm/Xiaomi kunzite kernel & modules
         id: build_compile
         if: ${{ (inputs.build_mode || 'full_build') == 'full_build' }}
+        env:
+          BUILD_NUMBER: "15863337"
         run: |
           cd "$KLEAF_WS"
           DIST_DIR="$KLEAF_WS/out/msm-kernel-kunzite-${TARGET_VARIANT}/dist"
           mkdir -p "$DIST_DIR"
 
           COMMON_FLAGS=(
+            --config=stamp
+            --extra_git_project=common
+            --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment
             --disk_cache="$BAZEL_DISK_CACHE"
             --jobs=4
             --verbose_failures
