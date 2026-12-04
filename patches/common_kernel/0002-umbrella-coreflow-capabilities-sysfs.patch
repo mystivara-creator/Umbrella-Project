@@ -10,7 +10,7 @@ diff --git a/drivers/misc/umbrella_coreflow.c b/drivers/misc/umbrella_coreflow.c
 new file mode 100644
 --- /dev/null
 +++ b/drivers/misc/umbrella_coreflow.c
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,91 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Umbrella Project read-only capability telemetry for optional CoreFlow

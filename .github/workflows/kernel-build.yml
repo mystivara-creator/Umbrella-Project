@@ -131,10 +131,18 @@ jobs:
           cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
           # Allow stock Google-signed system_dlkm GKI modules to load on boot-only Umbrella GKI builds
           # CONFIG_MODULE_SIG_PROTECT is not set
+          # F3 Iteration 1 (KMI-safe): default TCP congestion control -> BBR
+          CONFIG_DEFAULT_BBR=y
+          CONFIG_DEFAULT_TCP_CONG="bbr"
           EOF
           cat > "$KLEAF_WS/umbrella_config/BUILD.bazel" <<'EOF'
           exports_files(["gki_stock_compat.fragment"])
           EOF
+          # Stamp official Umbrella@Mystivara identity in /proc/version while keeping uname -r compatible with stock system_dlkm
+          sed -i 's/export KBUILD_BUILD_USER=kleaf/export KBUILD_BUILD_USER=Umbrella\n          export KBUILD_BUILD_HOST=Mystivara/' \
+            "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
+          # Keep common/ git status clean for --config=stamp after applying verified KMI-safe Umbrella patches
+          git -C "$KLEAF_WS/common" diff --name-only | xargs -r git -C "$KLEAF_WS/common" update-index --assume-unchanged
           cat "$KLEAF_WS/workspace-provenance.json"
 
       - name: Verify Bazel target graph for kunzite
