@@ -81,6 +81,77 @@ class StockModuleAbiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_modules({"modules": [{"module": "broken.ko"}]})
 
+    def test_extract_stock_module_abi_round_trip(self):
+        import struct
+        from extract_stock_module_abi import extract_directory
+
+        shstrtab = b"\x00.shstrtab\x00.modinfo\x00__versions\x00"
+        modinfo = b"vermagic=6.6.118-android15-8-maybe-dirty-4k SMP preempt mod_unload modversions aarch64\x00depends=sched-walt\x00"
+        versions = (
+            struct.pack("<Q56s", 0x12345678, b"module_layout")
+            + struct.pack("<Q56s", 0xDEADBEEF, b"walt_sym")
+        )
+
+        ehdr_size = 64
+        off_shstr = ehdr_size
+        off_modinfo = off_shstr + len(shstrtab)
+        off_versions = off_modinfo + len(modinfo)
+        pad = (8 - (off_versions + len(versions)) % 8) % 8
+        e_shoff = off_versions + len(versions) + pad
+
+        e_ident = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\x00" * 8
+        ehdr = e_ident + struct.pack(
+            "<HHIQQQIHHHHHH", 1, 183, 1, 0, 0, e_shoff, 0, ehdr_size, 0, 0, 64, 4, 1
+        )
+        sh_null = struct.pack("<IIQQQQIIQQ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        sh_str = struct.pack("<IIQQQQIIQQ", 1, 3, 0, 0, off_shstr, len(shstrtab), 0, 0, 1, 0)
+        sh_mod = struct.pack("<IIQQQQIIQQ", 11, 1, 2, 0, off_modinfo, len(modinfo), 0, 0, 1, 0)
+        sh_ver = struct.pack("<IIQQQQIIQQ", 20, 1, 2, 0, off_versions, len(versions), 0, 0, 8, 0)
+        ko_bytes = ehdr + shstrtab + modinfo + versions + (b"\x00" * pad) + sh_null + sh_str + sh_mod + sh_ver
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            mod_dir = base / "modules"
+            mod_dir.mkdir()
+            (mod_dir / "sample.ko").write_bytes(ko_bytes)
+            baseline = extract_directory(mod_dir)
+            self.assertEqual(baseline["module_count"], 1)
+            self.assertEqual(baseline["total_imported_symbols"], 2)
+            self.assertEqual(
+                baseline["modules"][0]["imported_symbols"],
+                {"module_layout": "0x12345678", "walt_sym": "0xdeadbeef"},
+            )
+            res = compare(
+                baseline,
+                {
+                    "module_layout": {("vmlinux", "0x12345678")},
+                    "walt_sym": {("sched-walt", "0xdeadbeef")},
+                },
+            )
+            self.assertTrue(res["compatible"])
+            self.assertEqual(res["counts"]["matched"], 2)
+
+    def test_gki_only_mode_ignores_proprietary_vendor_exports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "baseline.json").write_text(json.dumps({
+                "modules": [{
+                    "module": "audio_pkt_dlkm.ko",
+                    "imported_symbols": {
+                        "module_layout": "0x12345678",
+                        "gpr_send_pkt": "0x3baa8e9e",
+                    },
+                }]
+            }))
+            (base / "gki.Module.symvers").write_text(
+                "0x12345678\tmodule_layout\tvmlinux\tEXPORT_SYMBOL\n"
+            )
+            report = audit(base / "baseline.json", base, gki_only=True)
+            self.assertEqual(report["mode"], "gki_vmlinux_only")
+            self.assertTrue(report["compatible"])
+            self.assertEqual(report["counts"]["matched"], 1)
+            self.assertEqual(report["counts"]["missing_export"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

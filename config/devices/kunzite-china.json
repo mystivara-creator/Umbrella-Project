@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "device": "Redmi Note 15 5G",
+  "model": "25098RA98G",
+  "codename": "kunzite",
+  "board": "parrot",
+  "region": "China",
+  "mod_device": "kunzite",
+  "android_release": "17",
+  "build_id": "CP2A.260605.016",
+  "hyperos": "OS4.0.2.0.XPQCNXM",
+  "kernel_release": "6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k",
+  "kernel_build_date": "Wed Jul 15 13:58:53 UTC 2026",
+  "architecture": "aarch64",
+  "kmi_family": "android15-6.6",
+  "kmi_generation": 8,
+  "page_size_bytes": 4096,
+  "source_status": "verified",
+  "build_status": "verified",
+  "flash_status": "fastboot_boot_verified"
+}

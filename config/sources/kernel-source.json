@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
-  "device": "kunzite_global",
+  "device": "kunzite_china",
   "codename": "kunzite",
   "board": "parrot",
-  "kernel_release_observed": "6.6.118-android15-8-ge56cf6b09cca-ab15511674-4k",
+  "kernel_release_observed": "6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k",
   "vendor_module_vermagic_observed": "6.6.118-android15-8-maybe-dirty-4k",
   "kmi_family": "android15-6.6",
   "kmi_generation": 8,
@@ -58,7 +58,7 @@
       "path": "common",
       "repository": "https://android.googlesource.com/kernel/common",
       "branch": "android15-6.6",
-      "commit": "e56cf6b09cca2151bcee244b3d334fb68685ff57",
+      "commit": "c4127a25dcf3c8923daffa62632816f6acf0e135",
       "linux_version": "6.6.118"
     },
     "external_dtc": {
@@ -75,7 +75,7 @@
     "expected_sha256": "b4bdfa788a4f501ff39d3ed8a6729d728aa4cea8e9fb651ab816383eb8e805e1",
     "tracked_in_git": false
   },
-  "notes": "Qualcomm Kleaf mixed build: //common:kernel_aarch64 provides GKI 6.6.118-android15-8 core Image/boot.img matching stock ge56cf6b09cca; //msm-kernel:kunzite_perf builds Qualcomm/Xiaomi vendor modules and kunzite DTBs/DTBO against frozen android15-8 KMI. Flash safety remains unapproved until post-build symbol/CRC/boot validation.",
+  "notes": "Qualcomm Kleaf mixed build: //common:kernel_aarch64 provides GKI 6.6.118-android15-8 core Image/boot.img matching stock HyperOS 4 China (OS4.0.2.0.XPQCNXM) gc4127a25dcf3; //msm-kernel:kunzite_perf builds Qualcomm/Xiaomi vendor modules and kunzite DTBs/DTBO against frozen android15-8 KMI. Verified on-device via fastboot boot (Milestone F1).",
   "gki_module_trust": {
     "certificate_path": "config/keys/kunzite-stock-module-signing.pem",
     "kernel_certificate_path": "certs/umbrella-kunzite-stock.pem",

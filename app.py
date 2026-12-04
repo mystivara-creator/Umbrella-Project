@@ -34,8 +34,8 @@ REPO_DELTA_FILES = [
 VERIFIED_BAZEL_TARGETS = [
     {
         "label": "//common:kernel_aarch64",
-        "rule": "kernel_build (in-repo root when imported via --role common)",
-        "role": "Compiles Linux 6.6.118-android15-8 Image (arch/arm64, kernel/sched, mm, fs, block, certs) & frozen KMI Module.symvers",
+        "rule": "kernel_build (GKI core)",
+        "role": "Builds Linux 6.6.118-android15-8 core Image, System.map, and frozen KMI Module.symvers from AOSP common@c4127a25dcf3",
     },
     {
         "label": "//common:kernel_aarch64_images",
@@ -185,7 +185,7 @@ def compute_status_payload() -> dict[str, Any]:
         (ROOT / "config/sources/kernel-source.json").read_text(encoding="utf-8")
     )
     device_baseline = json.loads(
-        (ROOT / "config/devices/kunzite-global.json").read_text(encoding="utf-8")
+        (ROOT / "config/devices/kunzite-china.json").read_text(encoding="utf-8")
     )
     wf_raw = (ROOT / ".github/workflows/kernel-build.yml").read_text(encoding="utf-8")
     if yaml is not None:

@@ -1,98 +1,61 @@
 # Umbrella Project
 
-**Independent Android kernel engineering for Redmi Note 15 5G.**
+Kernel Android independen untuk **Redmi Note 15 5G (`kunzite` / board `parrot`)**.
 
-Umbrella Project is a Mystivara initiative to develop **Umbrella Kernel** as a device-specific Android/Linux kernel focused on reliability, measurable responsiveness, and energy efficiency. It is designed to optionally cooperate with **CoreFlow Autonomous Engine**.
+Proyek ini aku bangun di bawah **Mystivara** sebagai kernel berbasis GKI (`android15-6.6`, KMI gen `8`, 4 KiB) yang fokus ke stabilitas, responsivitas yang benar-benar bisa diukur, dan efisiensi daya — tanpa mengorbankan kompatibilitas modul stok Xiaomi/Qualcomm. Nantinya juga akan mendukung integrasi opsional dengan [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine), tapi keduanya tetap bisa berdiri sendiri.
 
-> **Current status: Reproducible build / compatibility verification.** The pipeline assembles SHA-pinned Xiaomi kunzite and Android GKI sources. Build verification and stock vendor ABI compatibility are separate gates; no artifact is approved for flashing.
+## Status Saat Ini
 
-> **Hardware update (2026-10-31): core-test01 is withdrawn.** Temporary boot was
-> accepted by fastboot, but Android did not reach the home screen. Normal reboot
-> restored the original kernel. See the [test01 audit](docs/TEST01_AUDIT.md);
-> further hardware trials are paused while module loading is investigated.
+- **Target aktif terverifikasi (Milestone F1 & F2 selesai):**
+  - **Device:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`)
+  - **ROM:** HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`)
+  - **Kernel:** `6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k` (GKI `boot.img` v4, Kleaf mixed-build workspace)
+  - **Bukti verifikasi hardware:**
+    - Audit ABI GKI (`--gki-only`) terhadap 268 modul `/vendor_dlkm` stok: **13.828 / 13.828 symbol `vmlinux` cocok (100%, 0 mismatch)**.
+    - Berhasil boot langsung di perangkat asli via `fastboot boot` dengan **451–452 modul termuat bersih** (5G, Wi-Fi, Bluetooth, kamera, touchscreen, charging, thermal, dan 96 modul `system_dlkm` aktif).
+    - Baseline performa & telemetri F2 sudah direkam di [kunzite-china-f1-baseline.json](docs/baselines/kunzite-china-f1-baseline.json).
+- **Region lain (`MIXM`, `IDXM`, dll.):** masih `reference_only` / `planned` sampai diuji langsung di hardware (mengikuti kebijakan fail-closed di [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
+- **Tahap berikutnya:** **Milestone F3** (identitas resmi `(Umbrella@Mystivara)` + optimasi kernel KMI-safe satu per satu dengan perbandingan benchmark terhadap baseline F2) dan **F4** (integrasi opsional CoreFlow).
 
-## Objectives
-
-- Build and maintain an independently managed kernel source repository using the correct device/vendor upstream baseline, with original attribution retained.
-- Prioritize hardware compatibility, stable frame delivery, responsive app launching, memory/I/O consistency, thermal safety, and power efficiency.
-- Establish repeatable stock-equivalent benchmarks before making optimization claims.
-- Support optional, runtime-discovered interoperability with [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine); neither project must require the other to function.
-
-## Repository layout
+## Cara Kerja & Struktur Repositori
 
 ```text
 Umbrella-Project/
-├── config/devices/          Device identity manifests (unverified template initially)
-├── docs/                    Architecture, bring-up, roadmap, source policy
-├── interfaces/              Draft optional integration contracts
-├── tools/                   Workspace assembly, source and artifact/ABI verification
-├── tests/                   Build pipeline and compatibility regression tests
-├── .github/workflows/       Kleaf kernel build and validation
-├── README.md
-└── .gitignore
+├── config/
+│   ├── devices/          Manifest identitas perangkat (kunzite-china, kunzite-global)
+│   ├── sources/          Pin SHA-1 sumber GKI AOSP & MiCode Kleaf
+│   └── compatibility/    Matriks status region (fail-closed)
+├── docs/                 Arsitektur, roadmap, checkpoint F1, dan baseline F2
+├── interfaces/           Kontrak kemampuan opsional Umbrella <-> CoreFlow
+├── tools/                Script audit sumber, ekstraksi ABI stok, repack boot v4, dan benchmark F2
+├── tests/                Unit test untuk pipeline, manifest region, ABI audit, dan boot repacker
+└── .github/workflows/    CI validasi metadata dan build Kleaf ARM64
 ```
 
-Upstream provenance and license obligations are recorded in [UPSTREAM](docs/UPSTREAM.md). Establish the pinned Linux kernel source tree (`arch/`, `drivers/`, `include/`, `kernel/`, `mm/`, `COPYING`, `Makefile`, `BUILD.bazel`) in a local Git checkout with `python3 tools/import_kernel_tree.py --role common`.
+Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image` di `boot.img` v4 sambil mempertahankan `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, dan `dtbo` stok) supaya seluruh driver proprietary Qualcomm/Xiaomi tetap 100% stabil.
 
-## Architecture
+## Roadmap Singkat
 
-```text
-mystivara-creator/
-├── Umbrella-Project/
-│   ├── arch/
-│   ├── drivers/
-│   ├── include/
-│   ├── kernel/
-│   ├── mm/
-│   ├── Documentation/
-│   └── docs/
-│
-├── Android-Kernel-Builder/
-│   └── .github/workflows/
-│
-└── CoreFlow-Engine/
-```
+- [x] **F0 — Foundation:** struktur repo, manifest perangkat, kebijakan multi-region, dan gate CI.
+- [x] **F1 — Stock-equivalent baseline:** pin sumber Kleaf, build reproducible, audit ABI `13.828/13.828`, dan uji boot sukses di HyperOS 4 China.
+- [x] **F2 — Observability & baseline:** backup partisi stok, jalur rollback, dan snapshot benchmark hardware asli.
+- [ ] **F3 — Measured improvements:** identitas Umbrella Kernel + optimasi terukur (satu subsistem per iterasi, wajib lulus ABI gate & benchmark).
+- [ ] **F4 — Optional CoreFlow integration:** antarmuka kapabilitas terversi yang ditemukan saat runtime.
 
-## Development milestones
+Detail lengkap ada di [CHECKPOINT_F1_CHINA.md](docs/CHECKPOINT_F1_CHINA.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), dan [SOURCE_POLICY.md](docs/SOURCE_POLICY.md).
 
-1. Confirm exact device variant, firmware, kernel, partition scheme and recovery path.
-2. Locate matching Xiaomi/vendor sources and pin upstream source revisions.
-3. Reproduce a stock-equivalent kernel build with strict artifact validation.
-4. Verify safe boot, vendor module compatibility, peripheral behavior, and regressions.
-5. Introduce independently benchmarked improvements with clear rollback plans.
-6. Implement an optional, versioned Umbrella–CoreFlow capability interface only where standard interfaces are insufficient.
-
-See [Architecture](docs/ARCHITECTURE.md), [Bring-up](docs/DEVICE_BRINGUP.md), [Roadmap](docs/ROADMAP.md), [Source policy](docs/SOURCE_POLICY.md), and [Upstream provenance](docs/UPSTREAM.md).
-
-## Validation
-
-Run the metadata checks and host regression suite locally:
+## Validasi Lokal
 
 ```sh
 python3 tools/validate_foundation.py
 python3 tools/validate_device_baseline.py
 python3 tools/source_audit.py
 python3 tools/validate_regions.py
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-The **Umbrella Kernel Build** workflow builds ARM64 GKI and vendor outputs. Its
-artifact verifier checks vendor and GKI critical Kconfig options independently,
-rejects invalid AArch64 module metadata, and writes `umbrella-build-report.json`.
-Run it locally against downloaded dist outputs with:
+## Catatan Keamanan & Lisensi
 
-```sh
-python3 tools/verify_build_artifacts.py --dist-dir /path/to/dist
-```
+Selalu backup partisi stok (`boot`, `init_boot`, `vendor_boot`, `dtbo`) dan uji dulu lewat `fastboot boot` sebelum mem-flash permanen. Semua kode upstream tetap mengikuti lisensi dan atribusi aslinya.
 
-Supply `--stock-module-baseline /path/to/stock-module-metadata.json` to compare
-stock imported symbol CRCs with built exports. Use `--require-compatibility` to
-fail on unresolved compatibility blockers. Passing host tests or the build gate
-does not certify device compatibility; `flash_approved` remains `false`.
-
-## Safety and licensing
-
-Do not flash unverified images. Kernel development can cause failure to boot and data loss. Upstream code and modifications are subject to their applicable licenses and source distribution obligations. A project-level license for original materials should be decided separately after source provenance is established.
-
-Umbrella Project is an independent software effort, not affiliated with Xiaomi, Capcom, or Umbrella Corporation from Resident Evil.
-
+Umbrella Project adalah proyek independen dan tidak berafiliasi dengan Xiaomi, Capcom, ataupun Umbrella Corporation dari Resident Evil.

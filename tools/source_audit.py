@@ -40,7 +40,7 @@ def parse_makefile_version(makefile: Path) -> str:
 
 
 def audit_source_manifest(data: dict, repo_root: Path = ROOT) -> None:
-    if data.get("device") != "kunzite_global":
+    if data.get("device") not in ("kunzite", "kunzite_global", "kunzite_china"):
         raise ValueError("Invalid device identifier")
     observed = data.get("kernel_release_observed", "")
     if not observed.startswith("6.6.118-android15-8-"):

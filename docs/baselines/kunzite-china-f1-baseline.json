@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "label": "umbrella-f1-china",
+  "timestamp_utc": "2026-12-04T15:18:51Z",
+  "uname": {
+    "release": "17",
+    "version": "#1 SMP PREEMPT Wed Jul 15 13:58:53 UTC 2026",
+    "machine": "aarch64"
+  },
+  "proc_version": "Linux version 6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k (kleaf@build-host) (Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0 (https://android.googlesource.com/toolchain/llvm-project 477610d4d0d988e69dbc3fae4fe86bff3f07f2b5), LLD 18.0.0) #1 SMP PREEMPT Wed Jul 15 13:58:53 UTC 2026",
+  "loaded_modules": 451,
+  "config_markers": {
+    "CONFIG_MODULE_SIG_PROTECT": "# CONFIG_MODULE_SIG_PROTECT is not set",
+    "CONFIG_PREEMPT": "CONFIG_PREEMPT=y",
+    "CONFIG_HZ": "CONFIG_HZ=250",
+    "CONFIG_SCHED_WALT": null
+  },
+  "cpufreq": [
+    {
+      "cpu": "cpu0",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "691200"
+    },
+    {
+      "cpu": "cpu1",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "691200"
+    },
+    {
+      "cpu": "cpu2",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "691200"
+    },
+    {
+      "cpu": "cpu3",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "691200"
+    },
+    {
+      "cpu": "cpu4",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1900800",
+      "cur_khz": "1900800"
+    },
+    {
+      "cpu": "cpu5",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1900800",
+      "cur_khz": "1900800"
+    },
+    {
+      "cpu": "cpu6",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1900800",
+      "cur_khz": "1900800"
+    },
+    {
+      "cpu": "cpu7",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1900800",
+      "cur_khz": "1900800"
+    }
+  ],
+  "meminfo": {
+    "MemTotal": "7620548 kB",
+    "MemFree": "89968 kB",
+    "MemAvailable": "2971260 kB",
+    "Buffers": "3132 kB",
+    "Cached": "3064472 kB",
+    "SwapTotal": "8388604 kB",
+    "SwapFree": "7128136 kB"
+  },
+  "zram0_mm_stat": "1289203712 379323086 392400896        0 819351552    27451   112658     8677    51931   166329",
+  "psi": {
+    "cpu": "some avg10=9.46 avg60=11.17 avg300=12.50 total=116496059\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=0.16 avg60=0.53 avg300=0.70 total=9982859\nfull avg10=0.02 avg60=0.15 avg300=0.18 total=3314094",
+    "memory": "some avg10=0.16 avg60=0.72 avg300=0.64 total=6839421\nfull avg10=0.03 avg60=0.34 avg300=0.27 total=2944645"
+  },
+  "block_queues": {
+    "sda": {
+      "scheduler": "none mq-deadline kyber bfq [cpq]",
+      "read_ahead_kb": "512",
+      "nr_requests": "62"
+    },
+    "sdb": {
+      "scheduler": "none [mq-deadline] kyber bfq cpq",
+      "read_ahead_kb": "512",
+      "nr_requests": "62"
+    },
+    "sdc": {
+      "scheduler": "none [mq-deadline] kyber bfq cpq",
+      "read_ahead_kb": "512",
+      "nr_requests": "62"
+    },
+    "zram0": {
+      "scheduler": null,
+      "read_ahead_kb": "128",
+      "nr_requests": null
+    },
+    "dm-0": {
+      "scheduler": null,
+      "read_ahead_kb": "512",
+      "nr_requests": null
+    }
+  },
+  "thermals": [
+    {
+      "zone": "thermal_zone0",
+      "type": "aoss-0",
+      "temp_c": 42.7
+    },
+    {
+      "zone": "thermal_zone1",
+      "type": "cpuss-0",
+      "temp_c": 44.1
+    },
+    {
+      "zone": "thermal_zone10",
+      "type": "cpu-1-4",
+      "temp_c": 43.4
+    },
+    {
+      "zone": "thermal_zone11",
+      "type": "pm7250b-ibat-lvl0",
+      "temp_c": 0.39
+    },
+    {
+      "zone": "thermal_zone12",
+      "type": "cpu-1-5",
+      "temp_c": 44.1
+    },
+    {
+      "zone": "thermal_zone13",
+      "type": "pm7250b-ibat-lvl1",
+      "temp_c": 0.39
+    },
+    {
+      "zone": "thermal_zone14",
+      "type": "cpu-1-6",
+      "temp_c": 45.1
+    },
+    {
+      "zone": "thermal_zone15",
+      "type": "pm7250b-bcl-lvl0",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone16",
+      "type": "cpu-1-7",
+      "temp_c": 46.8
+    },
+    {
+      "zone": "thermal_zone17",
+      "type": "pm7250b-bcl-lvl1",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone18",
+      "type": "gpuss-0",
+      "temp_c": 41.4
+    },
+    {
+      "zone": "thermal_zone19",
+      "type": "pm7250b-bcl-lvl2",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone2",
+      "type": "cpuss-1",
+      "temp_c": 44.4
+    },
+    {
+      "zone": "thermal_zone20",
+      "type": "gpuss-1",
+      "temp_c": 41.7
+    },
+    {
+      "zone": "thermal_zone21",
+      "type": "camera-0",
+      "temp_c": 41.0
+    },
+    {
+      "zone": "thermal_zone22",
+      "type": "zeroc-0",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone23",
+      "type": "aoss-1",
+      "temp_c": 42.9
+    },
+    {
+      "zone": "thermal_zone24",
+      "type": "cpu-0-0",
+      "temp_c": 44.3
+    },
+    {
+      "zone": "thermal_zone25",
+      "type": "cpu-0-1",
+      "temp_c": 44.6
+    },
+    {
+      "zone": "thermal_zone26",
+      "type": "cpu-0-2",
+      "temp_c": 44.3
+    },
+    {
+      "zone": "thermal_zone27",
+      "type": "cpu-0-3",
+      "temp_c": 43.9
+    },
+    {
+      "zone": "thermal_zone28",
+      "type": "nspss-0",
+      "temp_c": 41.9
+    },
+    {
+      "zone": "thermal_zone29",
+      "type": "nspss-1",
+      "temp_c": 42.2
+    },
+    {
+      "zone": "thermal_zone3",
+      "type": "cpu-1-0",
+      "temp_c": 42.4
+    },
+    {
+      "zone": "thermal_zone30",
+      "type": "nspss-2",
+      "temp_c": 41.9
+    }
+  ],
+  "microbench": {
+    "sha256_16mib_ms": 21.82,
+    "sha256_verify": "599b5bfc6502",
+    "seq_write_fsync_16mib_ms": 44.58,
+    "seq_read_16mib_ms": 13.02
+  }
+}

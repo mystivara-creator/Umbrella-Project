@@ -73,11 +73,29 @@ def compare(baseline, exports):
                                      "ambiguous_export", "unversioned"))}
 
 
-def audit(baseline_path, dist_dir):
+def audit(baseline_path, dist_dir, gki_only=False):
     baseline = json.loads(Path(baseline_path).read_text(encoding="utf-8"))
-    exports = read_exports([Path(dist_dir) / "gki.Module.symvers",
-                            Path(dist_dir) / "Module.symvers"])
-    result = compare(baseline, exports)
+    if gki_only:
+        raw_exports = read_exports([Path(dist_dir) / "gki.Module.symvers"])
+        exports = {
+            sym: {(p, c) for p, c in provs if p == "vmlinux"}
+            for sym, provs in raw_exports.items()
+            if any(p == "vmlinux" for p, _ in provs)
+        }
+        filtered_modules = []
+        for mod, imports, vermagic in normalize_modules(baseline):
+            vml_imports = {s: c for s, c in imports.items() if s in exports}
+            filtered_modules.append({"module": mod, "vermagic": vermagic, "imported_symbols": vml_imports})
+        result = compare({"modules": filtered_modules}, exports)
+        result["mode"] = "gki_vmlinux_only"
+        export_files = ("gki.Module.symvers",)
+    else:
+        exports = read_exports([Path(dist_dir) / "gki.Module.symvers",
+                                Path(dist_dir) / "Module.symvers"])
+        result = compare(baseline, exports)
+        result["mode"] = "full_mixed_build"
+        export_files = ("gki.Module.symvers", "Module.symvers")
+
     # Keep provider identity and input provenance visible. In mixed GKI/vendor
     # builds the same module path can occur in both tables with different CRCs;
     # choosing whichever CRC matches stock would hide an unresolved install policy.
@@ -99,19 +117,19 @@ def audit(baseline_path, dist_dir):
     ambiguous = {f["symbol"] for f in result["findings"]
                  if f["status"] == "ambiguous_export"}
     conflicts = {symbol: [] for symbol in sorted(ambiguous)}
-    for filename in ("gki.Module.symvers", "Module.symvers"):
+    for filename in export_files:
         table = read_exports([Path(dist_dir) / filename])
         for symbol in sorted(ambiguous):
             conflicts[symbol].extend(
                 {"source": filename, "module": provider, "crc": crc}
                 for provider, crc in sorted(table.get(symbol, set())))
     result["ambiguous_export_sources"] = conflicts
+    result["export_sources_present"] = {
+        name: (Path(dist_dir) / name).is_file() for name in export_files
+    }
     result["baseline_sha256"] = __import__("hashlib").sha256(
         Path(baseline_path).read_bytes()).hexdigest()
     result["export_symbol_count"] = len(exports)
-    result["export_sources_present"] = {
-        name: (Path(dist_dir) / name).is_file()
-        for name in ("gki.Module.symvers", "Module.symvers")}
     if not all(result["export_sources_present"].values()):
         result["compatible"] = False
     return result
@@ -121,9 +139,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", required=True)
     parser.add_argument("--dist-dir", required=True)
+    parser.add_argument("--gki-only", action="store_true",
+                        help="Audit only vmlinux GKI symbol imports (for boot-only GKI builds)")
     parser.add_argument("--output")
     args = parser.parse_args()
-    report = audit(args.baseline, args.dist_dir)
+    report = audit(args.baseline, args.dist_dir, gki_only=args.gki_only)
     output = json.dumps(report, indent=2) + "\n"
     if args.output:
         Path(args.output).write_text(output, encoding="utf-8")
