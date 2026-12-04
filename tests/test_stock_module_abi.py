@@ -101,6 +101,27 @@ class StockModuleAbiTests(unittest.TestCase):
             self.assertTrue(res["compatible"])
             self.assertEqual(res["counts"]["matched"], 2)
 
+    def test_gki_only_mode_ignores_proprietary_vendor_exports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "baseline.json").write_text(json.dumps({
+                "modules": [{
+                    "module": "audio_pkt_dlkm.ko",
+                    "imported_symbols": {
+                        "module_layout": "0x12345678",
+                        "gpr_send_pkt": "0x3baa8e9e",
+                    },
+                }]
+            }))
+            (base / "gki.Module.symvers").write_text(
+                "0x12345678\tmodule_layout\tvmlinux\tEXPORT_SYMBOL\n"
+            )
+            report = audit(base / "baseline.json", base, gki_only=True)
+            self.assertEqual(report["mode"], "gki_vmlinux_only")
+            self.assertTrue(report["compatible"])
+            self.assertEqual(report["counts"]["matched"], 1)
+            self.assertEqual(report["counts"]["missing_export"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

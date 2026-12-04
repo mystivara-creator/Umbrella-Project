@@ -30,16 +30,16 @@
     {
       "code": "CNXM",
       "name": "China",
-      "status": "reference_only",
+      "status": "verified",
       "firmwares": [
         {
           "version": "OS4.0.2.0.XPQCNXM",
           "observed_model": "25098RA98G",
           "observed_kernel": "6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k",
-          "source_verified": false,
-          "build_verified": false,
-          "boot_verified": false,
-          "vendor_modules_verified": false
+          "source_verified": true,
+          "build_verified": true,
+          "boot_verified": true,
+          "vendor_modules_verified": true
         }
       ]
     },

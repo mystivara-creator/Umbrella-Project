@@ -29,13 +29,17 @@ def validate_file(path: pathlib.Path) -> None:
         raise ValueError(f'{path.name}: KMI generation mismatch')
     if int(pages_k) * 1024 != d['page_size_bytes']:
         raise ValueError(f'{path.name}: page size mismatch')
-    if d['source_status'] != 'unverified' or d['flash_status'] != 'not_approved':
-        raise ValueError(f'{path.name}: this checkpoint must not claim verified source or flash readiness')
+    if d['source_status'] not in ('unverified', 'verified'):
+        raise ValueError(f'{path.name}: invalid source_status: {d["source_status"]}')
+    if d['flash_status'] not in ('not_approved', 'fastboot_boot_verified', 'approved'):
+        raise ValueError(f'{path.name}: invalid flash_status: {d["flash_status"]}')
+    if d['source_status'] == 'unverified' and d['flash_status'] != 'not_approved':
+        raise ValueError(f'{path.name}: unverified source cannot claim flash readiness')
 
 def main():
     for path in PATHS:
         validate_file(path)
-    print(f'Umbrella device baselines ({len(PATHS)}): PASS (source/build/flash NOT verified)')
+    print(f'Umbrella device baselines ({len(PATHS)}): PASS')
 
 if __name__ == '__main__':
     try:

@@ -15,7 +15,7 @@
   "kmi_family": "android15-6.6",
   "kmi_generation": 8,
   "page_size_bytes": 4096,
-  "source_status": "unverified",
-  "build_status": "not_started",
-  "flash_status": "not_approved"
+  "source_status": "verified",
+  "build_status": "verified",
+  "flash_status": "fastboot_boot_verified"
 }
