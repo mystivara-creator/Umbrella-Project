@@ -148,6 +148,7 @@ jobs:
           cp -a "$KSU_TMP/kernel" "$KLEAF_WS/common/drivers/kernelsu"
           sed -i "s/KSU_VERSION_FALLBACK := 1/KSU_VERSION_FALLBACK := ${KSU_VER}/" "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
           sed -i 's/KSU_VERSION_TAG_FALLBACK := v0.0.1/KSU_VERSION_TAG_FALLBACK := v3.4.2/' "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
+          echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
           grep -q 'drivers/kernelsu' "$KLEAF_WS/common/drivers/Makefile" || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> "$KLEAF_WS/common/drivers/Makefile"
           grep -q 'drivers/kernelsu/Kconfig' "$KLEAF_WS/common/drivers/Kconfig" || sed -i '$i source "drivers/kernelsu/Kconfig"' "$KLEAF_WS/common/drivers/Kconfig"
           rm -rf "$KSU_TMP"
