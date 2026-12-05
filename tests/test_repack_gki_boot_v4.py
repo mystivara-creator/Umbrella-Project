@@ -20,9 +20,10 @@ def make_stock_boot_v4(kernel_size: int = 8192, ramdisk_size: int = 0, sig_size:
     return bytes(hdr) + (b"\xAA" * kernel_size) + b"AVBf"
 
 
-def make_arm64_image(size: int = 5000) -> bytes:
+def make_arm64_image(size: int = 5000, hdr_image_size: int | None = None) -> bytes:
     buf = bytearray(size)
     buf[0:2] = b"MZ"
+    struct.pack_into("<QQQ", buf, 8, 0, size if hdr_image_size is None else hdr_image_size, 0xA)
     buf[0x38:0x3C] = b"ARMd"
     return bytes(buf)
 
@@ -63,6 +64,18 @@ class RepackGkiBootV4Tests(unittest.TestCase):
             bad_img.write_bytes(b"\x02\x21\x4c\x18" + b"\x00" * 100)
             with self.assertRaises(ValueError):
                 repack_boot_v4(stock, bad_img, out)
+
+    def test_rejects_oversized_abl_hdr_image_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            stock = base / "boot_b.img"
+            oversized = base / "Image"
+            out = base / "out.img"
+            stock.write_bytes(make_stock_boot_v4())
+            oversized.write_bytes(make_arm64_image(5000, hdr_image_size=37 * 1024 * 1024))
+            with self.assertRaisesRegex(ValueError, "Qualcomm ABL limit"):
+                repack_boot_v4(stock, oversized, out)
+            self.assertFalse(out.exists())
 
 
 if __name__ == "__main__":

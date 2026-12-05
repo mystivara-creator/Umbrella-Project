@@ -21,7 +21,12 @@ def align_up(value: int, alignment: int = PAGE_SIZE) -> int:
     return (value + alignment - 1) // alignment * alignment
 
 
-def repack_boot_v4(stock_boot: Path, kernel_image: Path, output_boot: Path) -> dict:
+def repack_boot_v4(
+    stock_boot: Path,
+    kernel_image: Path,
+    output_boot: Path,
+    max_abl_mib: float = 36.0,
+) -> dict:
     stock_hdr = bytearray(stock_boot.read_bytes()[:PAGE_SIZE])
     if len(stock_hdr) < PAGE_SIZE:
         raise ValueError("Stock boot image is smaller than 4096 bytes")
@@ -41,6 +46,14 @@ def repack_boot_v4(stock_boot: Path, kernel_image: Path, output_boot: Path) -> d
     if len(kernel_bytes) < 64 or kernel_bytes[ARM64_IMAGE_MAGIC_OFFSET : ARM64_IMAGE_MAGIC_OFFSET + 4] != ARM64_IMAGE_MAGIC:
         raise ValueError("Replacement kernel is not an uncompressed ARM64 Image (missing 'ARMd' magic at 0x38)")
 
+    _, hdr_image_size, _ = struct.unpack_from("<QQQ", kernel_bytes, 8)
+    max_abl_bytes = int(max_abl_mib * 1024 * 1024)
+    if max_abl_mib > 0 and hdr_image_size >= max_abl_bytes:
+        raise ValueError(
+            f"ARM64 Image hdr_image_size={hdr_image_size / 1048576:.2f} MiB exceeds "
+            f"Qualcomm ABL limit (< {max_abl_mib:.1f} MiB); refusing to produce unbootable boot.img"
+        )
+
     # Update kernel_size (offset 8) and clear signature_size (offset 1580)
     struct.pack_into("<I", stock_hdr, 8, len(kernel_bytes))
     struct.pack_into("<I", stock_hdr, 1580, 0)
@@ -54,6 +67,7 @@ def repack_boot_v4(stock_boot: Path, kernel_image: Path, output_boot: Path) -> d
         "os_version": osv,
         "old_kernel_size": old_ksize,
         "new_kernel_size": len(kernel_bytes),
+        "hdr_image_size": hdr_image_size,
         "output_size": len(out_bytes),
         "output_sha256": hashlib.sha256(out_bytes).hexdigest(),
     }
@@ -64,17 +78,29 @@ def main() -> int:
     parser.add_argument("--stock-boot", required=True, help="Path to stock boot.img (v4)")
     parser.add_argument("--kernel-image", required=True, help="Path to replacement uncompressed ARM64 Image")
     parser.add_argument("--output", required=True, help="Output path for repacked boot.img")
+    parser.add_argument(
+        "--max-abl-mib",
+        type=float,
+        default=36.0,
+        help="Reject ARM64 Images with header image_size >= this MiB limit (default: 36.0; 0 disables)",
+    )
     args = parser.parse_args()
 
     try:
-        info = repack_boot_v4(Path(args.stock_boot), Path(args.kernel_image), Path(args.output))
+        info = repack_boot_v4(
+            Path(args.stock_boot),
+            Path(args.kernel_image),
+            Path(args.output),
+            max_abl_mib=args.max_abl_mib,
+        )
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
     print(
         f"Repacked GKI boot v{info['header_version']}: "
-        f"kernel {info['old_kernel_size']} -> {info['new_kernel_size']} bytes, "
+        f"kernel {info['old_kernel_size']} -> {info['new_kernel_size']} bytes "
+        f"(hdr_image_size={info['hdr_image_size'] / 1048576:.2f} MiB), "
         f"output {info['output_size']} bytes (sha256={info['output_sha256'][:16]}...)"
     )
     return 0
