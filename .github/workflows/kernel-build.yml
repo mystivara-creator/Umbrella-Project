@@ -323,7 +323,9 @@ jobs:
           cfg = set(gzip.decompress(b[st+8:ed]).decode().splitlines())
           required = [
               'CONFIG_LOCALVERSION="-Umbrella-Mystivara"',
-              '# CONFIG_MODULE_SIG_PROTECT is not set',
+              'CONFIG_MODULE_SIG_PROTECT=y',
+              'CONFIG_SYSTEM_TRUSTED_KEYRING=y',
+              'CONFIG_SYSTEM_TRUSTED_KEYS="certs/umbrella-kunzite-stock.pem"',
               'CONFIG_DEFAULT_BBR=y',
               'CONFIG_DEFAULT_FQ=y',
               'CONFIG_DEFAULT_NET_SCH="fq"',

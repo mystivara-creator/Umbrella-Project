@@ -232,15 +232,22 @@ def verify_gki_boot_only(
             gki_config_report[key] = {"expected": expected, "actual": actual}
             if actual != expected:
                 errors.append(f"Critical GKI Kconfig mismatch: {key}={actual} (expected {expected})")
-        # Boot-only mode requires CONFIG_MODULE_SIG_PROTECT=n so stock system_dlkm_modprobe.sh loads all 96 stock GKI modules.
         sig_protect = gki_cfg.get("CONFIG_MODULE_SIG_PROTECT", "n")
-        gki_config_report["CONFIG_MODULE_SIG_PROTECT"] = {"expected": "n", "actual": sig_protect}
-        if sig_protect != "n":
+        gki_config_report["CONFIG_MODULE_SIG_PROTECT"] = {"expected": "y", "actual": sig_protect}
+        if sig_protect != "y":
             errors.append(
-                f"Boot-only GKI requires CONFIG_MODULE_SIG_PROTECT=n for stock system_dlkm compatibility, got {sig_protect}"
+                f"Boot-only GKI requires CONFIG_MODULE_SIG_PROTECT=y with embedded stock certificate, got {sig_protect}"
             )
     else:
         errors.append("GKI .config / IKCONFIG unavailable")
+
+    module_trust_report: dict[str, object] = {}
+    if manifest.get("gki_module_trust") and image_path.is_file():
+        from gki_module_trust import inspect_image as inspect_gki_module_trust
+        try:
+            module_trust_report = inspect_gki_module_trust(image_path, manifest["gki_module_trust"])
+        except ValueError as exc:
+            errors.append(f"GKI module trust verification failed: {exc}")
 
     symvers_report: dict[str, object] = {}
     if not gki_symvers_path.is_file():
@@ -290,6 +297,7 @@ def verify_gki_boot_only(
         "arm64_image": arm64_header,
         "gki_kconfig": gki_config_report,
         "gki_config_source": gki_config_source if gki_config_report else None,
+        "gki_module_trust": module_trust_report,
         "symvers": symvers_report,
         "stock_gki_abi": stock_abi_report,
         "warnings": warnings,
@@ -299,8 +307,8 @@ def verify_gki_boot_only(
         "compatibility_verified": len(compatibility_blockers) == 0 and len(errors) == 0,
         "flash_approved": False,
         "flash_gate_reason": (
-            "GKI boot-only binary passed ARM64 ABL size (<36 MiB), IKCONFIG, and vmlinux stock ABI CRC gates; "
-            "always verify via temporary 'fastboot boot' with stock boot_b backup before permanent flashing."
+            "GKI boot-only binary passed ARM64 ABL size (<36 MiB), IKCONFIG, embedded stock signing cert, "
+            "and vmlinux stock ABI CRC gates; always verify via temporary 'fastboot boot' with stock boot_b backup before permanent flashing."
         ),
     }
 
@@ -315,6 +323,11 @@ def verify_gki_boot_only(
             f"ARM64 Image    : file={arm64_header['file_size_bytes']} B | "
             f"hdr_image_size={arm64_header['hdr_image_size_mib']} MiB "
             f"(< {max_abl_mib} MiB ABL limit: {arm64_header['under_abl_limit']})"
+        )
+    if module_trust_report:
+        print(
+            f"Module Trust   : qualified_stock_certificate_present={module_trust_report['qualified_stock_certificate_present']} "
+            f"(cert_sha256={module_trust_report['certificate_sha256'][:12]}...)"
         )
     if stock_abi_report.get("present"):
         c = stock_abi_report["counts"]
@@ -334,7 +347,7 @@ def verify_gki_boot_only(
     if require_compatibility and compatibility_blockers:
         print("Compatibility gate FAILED: unresolved blockers", file=sys.stderr)
         sys.exit(2)
-    print("Verification status: PASS (GKI boot-only ABL + IKCONFIG + stock vmlinux ABI verified)")
+    print("Verification status: PASS (GKI boot-only ABL + IKCONFIG + stock cert + vmlinux ABI verified)")
 
 
 def main() -> None:

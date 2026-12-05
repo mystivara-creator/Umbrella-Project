@@ -79,11 +79,11 @@
   "gki_module_trust": {
     "certificate_path": "config/keys/kunzite-stock-module-signing.pem",
     "kernel_certificate_path": "certs/umbrella-kunzite-stock.pem",
-    "certificate_sha256": "123c66f6dff49a034d0e586fcd4086563e5c3c79500951fd98f00a76402326ee",
-    "public_key_sha256": "0c0c619ed5e0ec136f7acf2e0e997ea5b236a2089c1d6a21074fab0629cf4acd",
+    "certificate_sha256": "35378257571909317a22f1a71edd672034b86e877874699cea1d317205353d6e",
+    "public_key_sha256": "90443489c0d3b2b86a5503b74e833ef84bb27ee2cb80a229a9c6f6e924ebe10b",
     "patch_path": "patches/common_kernel/0001-retain-kunzite-stock-module-trust.patch",
-    "patch_sha256": "098d8816e0a7355936dd3365fb88e153bc98b680eac016013746ec99e2cc4bf5",
-    "stock_boot_sha256": "4ec2b6b9f4cb93a760107eceaa79ad7eabab9a5559b3c73fdece83b0f9c9431d",
+    "patch_sha256": "7e189cfd0af743148f5ab6f369bbc456fb02bca0f9d902ee3dac0418cabe71e9",
+    "stock_boot_sha256": "5dd88ff9e3096d628440a211bb381d7c7fa50ceb897012f375084ecceb2b1828",
     "verified_module_sha256": "3abdfc401218a233fe2f01d06e747c32bbbc1bd1204f989b298859f3f6f6fc04"
   }
 }

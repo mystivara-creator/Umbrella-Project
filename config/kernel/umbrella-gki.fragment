@@ -1,7 +1,7 @@
-# 6.6.144-Umbrella-Mystivara GKI boot-only fragment (F3 Iterasi 3)
+# 6.6.144-Umbrella-Mystivara GKI boot-only fragment (F3 Iterasi 3 + Opsi A module trust)
 # NOTE: Never write Kconfig macro tokens in comments (Kleaf parses fragment comments).
 CONFIG_LOCALVERSION="-Umbrella-Mystivara"
-# CONFIG_MODULE_SIG_PROTECT is not set
+CONFIG_MODULE_SIG_PROTECT=y
 CONFIG_DEFAULT_BBR=y
 CONFIG_DEFAULT_TCP_CONG="bbr"
 CONFIG_NET_SCH_DEFAULT=y
