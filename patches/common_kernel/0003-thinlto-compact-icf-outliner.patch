@@ -1,0 +1,15 @@
+diff --git a/Makefile b/Makefile
+--- a/Makefile
++++ b/Makefile
+@@ -984,6 +984,11 @@ endif
+ 
+ # Limit inlining across translation units to reduce binary size
+ KBUILD_LDFLAGS += -mllvm -import-instr-limit=5
++ifdef CONFIG_LTO_CLANG_THIN
++# Keep ThinLTO vmlinux under Qualcomm ABL 36 MiB limit with zero trimmed GKI drivers
++LDFLAGS_vmlinux += --icf=safe
++LDFLAGS_vmlinux += -mllvm -enable-machine-outliner
++endif
+ 
+ # Check for frame size exceeding threshold during prolog/epilog insertion
+ # when using lld < 13.0.0.
