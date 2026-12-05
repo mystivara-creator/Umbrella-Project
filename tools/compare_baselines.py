@@ -53,7 +53,7 @@ def _thermal_info(snap: dict[str, Any]) -> dict[str, Any]:
     return {
         "cpu_max_temp_c": max(cpu_temps) if cpu_temps else None,
         "big_cluster_max_khz": min_cap,
-        "likely_throttled": (min_cap is not None and min_cap < 1850000),
+        "likely_throttled": (min_cap is not None and min_cap < 2000000),
     }
 
 
@@ -70,6 +70,9 @@ def compare_snapshots(before: dict[str, Any], after: dict[str, Any]) -> dict[str
         warnings.append(
             f"AFTER snapshot was likely thermally throttled (big_cluster_max_khz={tg_after.get('big_cluster_max_khz')})"
         )
+    cb, ca = tg_before.get("big_cluster_max_khz"), tg_after.get("big_cluster_max_khz")
+    if isinstance(cb, int) and isinstance(ca, int) and cb != ca:
+        warnings.append(f"Big-cluster max_khz mismatch ({cb} vs {ca} kHz); re-test at matching frequency cap")
     tb, ta = tg_before.get("cpu_max_temp_c"), tg_after.get("cpu_max_temp_c")
     if isinstance(tb, (int, float)) and isinstance(ta, (int, float)) and abs(ta - tb) > 5.0:
         warnings.append(f"CPU temperature delta is {ta - tb:+.1f} C (> 5.0 C); re-test at matching temperature")

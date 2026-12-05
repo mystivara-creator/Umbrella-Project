@@ -232,7 +232,7 @@ def compute_thermal_guard(cpufreq: list[dict], thermals: list[dict]) -> dict:
     return {
         "cpu_max_temp_c": max_cpu_temp,
         "big_cluster_max_khz": min_big_cap,
-        "likely_throttled": (min_big_cap is not None and min_big_cap < 1850000),
+        "likely_throttled": (min_big_cap is not None and min_big_cap < 2000000),
     }
 
 

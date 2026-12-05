@@ -27,14 +27,14 @@ class BenchmarkAndCertTests(unittest.TestCase):
         )
 
     def test_thermal_guard_detects_big_cluster_throttling(self) -> None:
-        cpufreq_throttled = [{"cpu": "cpu4", "max_khz": "1651200"}, {"cpu": "cpu7", "max_khz": "1651200"}]
+        cpufreq_throttled = [{"cpu": "cpu4", "max_khz": "1900800"}, {"cpu": "cpu7", "max_khz": "1900800"}]
         thermals = [{"zone": "thermal_zone24", "type": "cpu-0-0", "temp_c": 47.0}]
         guard = benchmark_baseline.compute_thermal_guard(cpufreq_throttled, thermals)
         self.assertTrue(guard["likely_throttled"])
-        self.assertEqual(guard["big_cluster_max_khz"], 1651200)
+        self.assertEqual(guard["big_cluster_max_khz"], 1900800)
         self.assertEqual(guard["cpu_max_temp_c"], 47.0)
 
-        cpufreq_full = [{"cpu": "cpu4", "max_khz": "1900800"}]
+        cpufreq_full = [{"cpu": "cpu4", "max_khz": "2054400"}]
         guard_ok = benchmark_baseline.compute_thermal_guard(cpufreq_full, thermals)
         self.assertFalse(guard_ok["likely_throttled"])
 
@@ -78,7 +78,7 @@ class BenchmarkAndCertTests(unittest.TestCase):
         before = {
             "label": "f1",
             "loaded_modules": 451,
-            "thermal_guard": {"cpu_max_temp_c": 42.0, "big_cluster_max_khz": 1900800, "likely_throttled": False},
+            "thermal_guard": {"cpu_max_temp_c": 42.0, "big_cluster_max_khz": 2054400, "likely_throttled": False},
             "zram0_mm_stat": "2000 500 0 0",
             "psi": {"cpu": "some avg10=1.00 avg60=2.00 avg300=3.00 total=100"},
             "microbench": {"sha256_16mib_ms": 20.0, "rand4k_read_p99_ms": 1.00},
@@ -87,7 +87,7 @@ class BenchmarkAndCertTests(unittest.TestCase):
         after = {
             "label": "f3-iter4",
             "loaded_modules": 451,
-            "thermal_guard": {"cpu_max_temp_c": 48.0, "big_cluster_max_khz": 1651200, "likely_throttled": True},
+            "thermal_guard": {"cpu_max_temp_c": 48.0, "big_cluster_max_khz": 1900800, "likely_throttled": True},
             "zram0_mm_stat": "3000 500 0 0",
             "psi": {"cpu": "some avg10=0.50 avg60=1.00 avg300=2.00 total=50"},
             "microbench": {"sha256_16mib_ms": 18.0, "rand4k_read_p99_ms": 1.20},
@@ -95,7 +95,7 @@ class BenchmarkAndCertTests(unittest.TestCase):
         }
         rep = compare_baselines.compare_snapshots(before, after)
         self.assertFalse(rep["thermal_parity_ok"])
-        self.assertEqual(len(rep["warnings"]), 2)
+        self.assertEqual(len(rep["warnings"]), 3)
         self.assertEqual(rep["microbench"]["sha256_16mib_ms"]["verdict"], "BETTER")
         self.assertEqual(rep["microbench"]["rand4k_read_p99_ms"]["verdict"], "WORSE")
         self.assertEqual(rep["zram_compression_ratio"], {"before": 4.0, "after": 6.0})
