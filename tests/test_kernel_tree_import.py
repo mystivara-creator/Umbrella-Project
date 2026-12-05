@@ -72,7 +72,18 @@ def create_synthetic_upstream_kernel_repo(path: Path, sublevel: int = 118, inclu
         ),
         "include/linux/kernel.h": "/* kernel.h */\n",
         "kernel/sched/core.c": "/* scheduler core */\n",
-        "mm/vmscan.c": "/* memory reclaim */\n",
+        "mm/vmscan.c": (
+            "/* memory reclaim */\n"
+            "\ttarget_lruvec = mem_cgroup_lruvec(sc->target_mem_cgroup, pgdat);\n\n"
+            "\t/*\n"
+            "\t * Flush the memory cgroup stats, so that we read accurate per-memcg\n"
+            "\t * lruvec stats for heuristics.\n"
+            "\t */\n"
+            "\tmem_cgroup_flush_stats(sc->target_mem_cgroup);\n\n"
+            "\t/*\n"
+            "\t * Determine the scan balance between anon and file LRUs.\n"
+            "\t */\n"
+        ),
         "scripts/checkpatch.pl": "#!/usr/bin/env perl\n",
         "tools/build/Build": "# Linux tools/build feature detection\n",
     }

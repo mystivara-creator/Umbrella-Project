@@ -1,0 +1,29 @@
+From 90a6f2a8f442 Mon Sep 17 00:00:00 2001
+From: Shakeel Butt <shakeel.butt@linux.dev>
+Date: Tue, 13 Aug 2024 14:47:28 -0700
+Subject: [PATCH] memcg: use ratelimited stats flush in the reclaim
+
+Backport of upstream Linux 6.12 commit 90a6f2a8f442 for Umbrella F3 Iterasi 5:
+- Pure .c-only change in mm/vmscan.c (zero header, struct, Kconfig, or KMI export delta).
+- Replaces synchronous global-lock mem_cgroup_flush_stats() in prepare_scan_control()
+  with mem_cgroup_flush_stats_ratelimited() to cut lock contention and cross-CPU rstat
+  flush overhead during kswapd and direct reclaim.
+
+diff --git a/mm/vmscan.c b/mm/vmscan.c
+--- a/mm/vmscan.c
++++ b/mm/vmscan.c
+@@ -3124,10 +3124,11 @@ static void prepare_scan_control(pg_data_t *pgdat, struct scan_control *sc)
+ 	target_lruvec = mem_cgroup_lruvec(sc->target_mem_cgroup, pgdat);
+ 
+ 	/*
+-	 * Flush the memory cgroup stats, so that we read accurate per-memcg
+-	 * lruvec stats for heuristics.
++	 * Flush the memory cgroup stats in rate-limited way as we don't need
++	 * most accurate stats here. We may switch to regular stats flushing
++	 * in the future once it is cheap enough.
+ 	 */
+-	mem_cgroup_flush_stats(sc->target_mem_cgroup);
++	mem_cgroup_flush_stats_ratelimited(sc->target_mem_cgroup);
+ 
+ 	/*
+ 	 * Determine the scan balance between anon and file LRUs.
