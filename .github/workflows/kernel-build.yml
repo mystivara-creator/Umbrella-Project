@@ -29,12 +29,13 @@ on:
           - ksu_next
           - vanilla
       lto_mode:
-        description: "Clang LTO mode for GKI kernel (none keeps hdr_image_size < 36 MiB Qualcomm ABL limit)"
+        description: "Clang LTO mode for GKI kernel (full matches Google GKI stock whole-program LTO; none is fastest)"
         required: true
         default: "none"
         type: choice
         options:
           - none
+          - full
           - thin
   push:
     branches:
@@ -120,6 +121,19 @@ jobs:
             sudo apt-get install -y --no-install-recommends $MISSING_PKGS
           else
             echo "All host prerequisites already present."
+          fi
+
+          if [ "$LTO_MODE" = "full" ]; then
+            SWAP_MB=$(free -m | awk '/^Swap:/ {print $2}')
+            echo "Current swap: ${SWAP_MB} MiB (LTO_MODE=full)"
+            if [ "${SWAP_MB:-0}" -lt 8192 ] && [ "$(df -BG --output=avail / | tail -n1 | tr -dc '0-9')" -ge 28 ]; then
+              echo "Provisioning 8 GiB swapfile for Full LTO ld.lld link headroom..."
+              sudo fallocate -l 8G /mnt/umbrella-lto.swap
+              sudo chmod 600 /mnt/umbrella-lto.swap
+              sudo mkswap /mnt/umbrella-lto.swap >/dev/null
+              sudo swapon /mnt/umbrella-lto.swap
+              free -h
+            fi
           fi
 
       - name: Restore AOSP prebuilt toolchains cache
@@ -338,6 +352,8 @@ jobs:
           ]
           if lto_mode == "thin":
               required.append('CONFIG_LTO_CLANG_THIN=y')
+          elif lto_mode == "full":
+              required.append('CONFIG_LTO_CLANG_FULL=y')
           if root_variant == "ksu_next":
               required.append('CONFIG_KSU=y')
           for req in required:
