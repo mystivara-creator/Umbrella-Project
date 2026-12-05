@@ -323,6 +323,16 @@ jobs:
             fi
           done
 
+          # Size diagnostics only: real per-symbol sizes from vmlinux (nm -S), not the whole ELF.
+          # Never fails the build; analysis artifact is optional.
+          VMLINUX_SRC="$GKI_BAZEL_BIN/common/kernel_aarch64/vmlinux"
+          if [ -f "$VMLINUX_SRC" ] && command -v nm >/dev/null 2>&1; then
+            nm -S --size-sort -t d "$VMLINUX_SRC" 2>/dev/null | gzip -9 > "$DIST_DIR/vmlinux.symsize.txt.gz" \
+              || echo "::warning::nm size report failed; continuing"
+          else
+            echo "::warning::vmlinux or nm unavailable; skipping vmlinux.symsize.txt.gz"
+          fi
+
           echo "=== Stage 1 Binary Guard (banner, <36 MiB ABL limit, IKCFG) ==="
           python3 - "$DIST_DIR/Image" "$ROOT_VARIANT" "$LTO_MODE" <<'PYEOF'
           import gzip, pathlib, struct, sys
@@ -441,6 +451,7 @@ jobs:
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/Image
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/Image.lz4
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/System.map
+            ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/vmlinux.symsize.txt.gz
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/*.img
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/*.dtb
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/*.dtbo
