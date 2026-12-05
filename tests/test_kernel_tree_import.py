@@ -72,6 +72,20 @@ def create_synthetic_upstream_kernel_repo(path: Path, sublevel: int = 118, inclu
         ),
         "include/linux/kernel.h": "/* kernel.h */\n",
         "kernel/sched/core.c": "/* scheduler core */\n",
+        "mm/compaction.c": (
+            "/* memory compaction */\n\n"
+            "\t/* If the page is a large free page, then disallow migration */\n"
+            "\tif (PageBuddy(page)) {\n"
+            "\t\t/*\n"
+            "\t\t * We are checking page_order without zone->lock taken. But\n"
+            "\t\t * the only small danger is that we skip a potentially suitable\n"
+            "\t\t * pageblock, so it's not worth to check order for valid range.\n"
+            "\t\t */\n"
+            "\t\tif (buddy_order_unsafe(page) >= pageblock_order)\n"
+            "\t\t\treturn false;\n"
+            "\t}\n\n"
+            "\ttrace_android_vh_migration_target_bypass(page, &bypass);\n"
+        ),
         "mm/vmscan.c": (
             "/* memory reclaim */\n"
             "\ttarget_lruvec = mem_cgroup_lruvec(sc->target_mem_cgroup, pgdat);\n\n"

@@ -1,0 +1,561 @@
+{
+  "schema_version": 3,
+  "label": "test-wbt-off",
+  "timestamp_utc": "2026-12-05T10:30:53Z",
+  "uname": {
+    "release": "6.6.144-Umbrella-Mystivara",
+    "version": "#1 SMP PREEMPT Thu Dec  3 20:11:31 UTC 2026",
+    "machine": "aarch64"
+  },
+  "proc_version": "Linux version 6.6.144-Umbrella-Mystivara (Umbrella@Mystivara) (Android (11368308, +pgo, +bolt, +lto, +mlgo, based on r510928) clang version 18.0.0 (https://android.googlesource.com/toolchain/llvm-project 477610d4d0d988e69dbc3fae4fe86bff3f07f2b5), LLD 18.0.0) #1 SMP PREEMPT Thu Dec  3 20:11:31 UTC 2026",
+  "loaded_modules": 450,
+  "config_markers": {
+    "CONFIG_MODULE_SIG_PROTECT": "# CONFIG_MODULE_SIG_PROTECT is not set",
+    "CONFIG_PREEMPT": "CONFIG_PREEMPT=y",
+    "CONFIG_HZ": "CONFIG_HZ=250",
+    "CONFIG_SCHED_WALT": null,
+    "CONFIG_DEFAULT_TCP_CONG": "CONFIG_DEFAULT_TCP_CONG=\"bbr\"",
+    "CONFIG_DEFAULT_NET_SCH": "CONFIG_DEFAULT_NET_SCH=\"fq\"",
+    "CONFIG_BLK_WBT_MQ": "CONFIG_BLK_WBT_MQ=y",
+    "CONFIG_WQ_POWER_EFFICIENT_DEFAULT": "CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y",
+    "CONFIG_RCU_NOCB_CPU_DEFAULT_ALL": "CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y",
+    "CONFIG_RCU_LAZY_DEFAULT_OFF": "# CONFIG_RCU_LAZY_DEFAULT_OFF is not set"
+  },
+  "runtime_tunables": {
+    "umbrella_version": "1",
+    "umbrella_capabilities": "schema_version=1\nkernel_provider=umbrella\nkmi_safe=1\nuclamp_task=1\nuclamp_task_group=1\nschedstats=1\npsi=1\nlru_gen=1\ntcp_bbr=1\nqdisc_fq_default=1\nufs_hcd=1\nzram_writeback=1\nwbt_mq=1\nwq_power_efficient=1\nrcu_lazy=1\nlto_thin=0\nksu_builtin=1\nbypass_charging_gki=0\nframe_p99_native_gki=0\nmemory_bus_devfreq_gki=0",
+    "tcp_congestion_control": "bbr",
+    "default_qdisc": "fq",
+    "wq_power_efficient": "Y",
+    "rcu_lazy_enabled": "Y",
+    "sda_wbt_lat_usec": "0",
+    "lru_gen_enabled": "0x0000",
+    "swappiness": "75"
+  },
+  "thermal_guard": {
+    "cpu_max_temp_c": 46.8,
+    "big_cluster_max_khz": 2054400,
+    "likely_throttled": false
+  },
+  "cpufreq": [
+    {
+      "cpu": "cpu0",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "1113600"
+    },
+    {
+      "cpu": "cpu1",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "1113600"
+    },
+    {
+      "cpu": "cpu2",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "1113600"
+    },
+    {
+      "cpu": "cpu3",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "1804800",
+      "cur_khz": "1113600"
+    },
+    {
+      "cpu": "cpu4",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "2054400",
+      "cur_khz": "1900800"
+    },
+    {
+      "cpu": "cpu5",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "2054400",
+      "cur_khz": "1900800"
+    },
+    {
+      "cpu": "cpu6",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "2054400",
+      "cur_khz": "1900800"
+    },
+    {
+      "cpu": "cpu7",
+      "governor": "walt",
+      "min_khz": "691200",
+      "max_khz": "2054400",
+      "cur_khz": "1900800"
+    }
+  ],
+  "meminfo": {
+    "MemTotal": "7620036 kB",
+    "MemFree": "247600 kB",
+    "MemAvailable": "2532976 kB",
+    "Buffers": "2344 kB",
+    "Cached": "2935980 kB",
+    "SwapTotal": "8388604 kB",
+    "SwapFree": "6324360 kB"
+  },
+  "vmstat": {
+    "pswpin": 699242,
+    "pswpout": 1497630,
+    "allocstall_normal": 21,
+    "allocstall_movable": 147,
+    "pgsteal_kswapd": 3425730,
+    "pgsteal_direct": 2222503,
+    "pgscan_kswapd": 5490405,
+    "pgscan_direct": 3678588,
+    "pageoutrun": 635,
+    "compact_stall": 1
+  },
+  "sched_efficiency": {
+    "stat": {
+      "intr": 12077686,
+      "ctxt": 17111335,
+      "processes": 41425
+    },
+    "softirqs": {
+      "TIMER": 164805,
+      "NET_TX": 370,
+      "NET_RX": 29132,
+      "BLOCK": 581044,
+      "SCHED": 319486,
+      "HRTIMER": 180,
+      "RCU": 159150
+    }
+  },
+  "power_supply": {
+    "battery_status": "Discharging",
+    "battery_capacity_pct": "24",
+    "battery_current_now_ua": "-501000",
+    "battery_voltage_now_uv": "3659000",
+    "battery_temp_decidegc": "360",
+    "qcom_input_suspend": "0",
+    "qcom_charge_control_en": "0"
+  },
+  "zram0_mm_stat": "2112364544 217301557 226942976        0 600485888    32109   171215     3978    46922    63678",
+  "psi": {
+    "cpu": "some avg10=7.91 avg60=5.25 avg300=6.35 total=228570616\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0",
+    "io": "some avg10=0.00 avg60=0.01 avg300=0.21 total=18958376\nfull avg10=0.00 avg60=0.00 avg300=0.09 total=9797398",
+    "memory": "some avg10=0.00 avg60=0.00 avg300=0.00 total=10903218\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=6219978"
+  },
+  "block_queues": {
+    "sda": {
+      "scheduler": "none mq-deadline kyber bfq [cpq]",
+      "read_ahead_kb": "512",
+      "nr_requests": "62",
+      "wbt_lat_usec": "0"
+    },
+    "sdb": {
+      "scheduler": "none [mq-deadline] kyber bfq cpq",
+      "read_ahead_kb": "512",
+      "nr_requests": "62",
+      "wbt_lat_usec": "2000"
+    },
+    "sdc": {
+      "scheduler": "none [mq-deadline] kyber bfq cpq",
+      "read_ahead_kb": "512",
+      "nr_requests": "62",
+      "wbt_lat_usec": "2000"
+    },
+    "zram0": {
+      "scheduler": null,
+      "read_ahead_kb": "128",
+      "nr_requests": null,
+      "wbt_lat_usec": null
+    },
+    "dm-0": {
+      "scheduler": null,
+      "read_ahead_kb": "512",
+      "nr_requests": null,
+      "wbt_lat_usec": null
+    }
+  },
+  "thermals": [
+    {
+      "zone": "thermal_zone0",
+      "type": "aoss-0",
+      "temp_c": 40.7
+    },
+    {
+      "zone": "thermal_zone1",
+      "type": "cpuss-0",
+      "temp_c": 43.4
+    },
+    {
+      "zone": "thermal_zone2",
+      "type": "cpuss-1",
+      "temp_c": 45.1
+    },
+    {
+      "zone": "thermal_zone3",
+      "type": "cpu-1-0",
+      "temp_c": 45.8
+    },
+    {
+      "zone": "thermal_zone4",
+      "type": "cpu-1-1",
+      "temp_c": 46.8
+    },
+    {
+      "zone": "thermal_zone5",
+      "type": "cpu-1-2",
+      "temp_c": 42.7
+    },
+    {
+      "zone": "thermal_zone6",
+      "type": "pm6150l-bcl-lvl0",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone7",
+      "type": "cpu-1-3",
+      "temp_c": 44.1
+    },
+    {
+      "zone": "thermal_zone8",
+      "type": "pm6150l-bcl-lvl1",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone9",
+      "type": "cpu-1-4",
+      "temp_c": 41.7
+    },
+    {
+      "zone": "thermal_zone10",
+      "type": "pm6150l-bcl-lvl2",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone11",
+      "type": "cpu-1-5",
+      "temp_c": 42.1
+    },
+    {
+      "zone": "thermal_zone12",
+      "type": "pm7250b-ibat-lvl0",
+      "temp_c": 0.47
+    },
+    {
+      "zone": "thermal_zone13",
+      "type": "cpu-1-6",
+      "temp_c": 42.4
+    },
+    {
+      "zone": "thermal_zone14",
+      "type": "pm7250b-ibat-lvl1",
+      "temp_c": 0.39
+    },
+    {
+      "zone": "thermal_zone15",
+      "type": "cpu-1-7",
+      "temp_c": 43.1
+    },
+    {
+      "zone": "thermal_zone16",
+      "type": "pm7250b-bcl-lvl0",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone17",
+      "type": "gpuss-0",
+      "temp_c": 40.0
+    },
+    {
+      "zone": "thermal_zone18",
+      "type": "pm7250b-bcl-lvl1",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone19",
+      "type": "gpuss-1",
+      "temp_c": 40.4
+    },
+    {
+      "zone": "thermal_zone20",
+      "type": "pm7250b-bcl-lvl2",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone21",
+      "type": "camera-0",
+      "temp_c": 39.0
+    },
+    {
+      "zone": "thermal_zone22",
+      "type": "zeroc-0",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone23",
+      "type": "aoss-1",
+      "temp_c": 41.5
+    },
+    {
+      "zone": "thermal_zone24",
+      "type": "cpu-0-0",
+      "temp_c": 46.0
+    },
+    {
+      "zone": "thermal_zone25",
+      "type": "cpu-0-1",
+      "temp_c": 45.6
+    },
+    {
+      "zone": "thermal_zone26",
+      "type": "cpu-0-2",
+      "temp_c": 44.6
+    },
+    {
+      "zone": "thermal_zone27",
+      "type": "cpu-0-3",
+      "temp_c": 43.6
+    },
+    {
+      "zone": "thermal_zone28",
+      "type": "nspss-0",
+      "temp_c": 40.2
+    },
+    {
+      "zone": "thermal_zone29",
+      "type": "nspss-1",
+      "temp_c": 40.5
+    },
+    {
+      "zone": "thermal_zone30",
+      "type": "nspss-2",
+      "temp_c": 40.2
+    },
+    {
+      "zone": "thermal_zone31",
+      "type": "video",
+      "temp_c": 40.5
+    },
+    {
+      "zone": "thermal_zone32",
+      "type": "ddr",
+      "temp_c": 41.9
+    },
+    {
+      "zone": "thermal_zone33",
+      "type": "mdmss-0",
+      "temp_c": 40.5
+    },
+    {
+      "zone": "thermal_zone34",
+      "type": "mdmss-1",
+      "temp_c": 40.2
+    },
+    {
+      "zone": "thermal_zone35",
+      "type": "mdmss-2",
+      "temp_c": 40.2
+    },
+    {
+      "zone": "thermal_zone36",
+      "type": "mdmss-3",
+      "temp_c": 40.2
+    },
+    {
+      "zone": "thermal_zone37",
+      "type": "zeroc-1",
+      "temp_c": 0.0
+    },
+    {
+      "zone": "thermal_zone38",
+      "type": "socd",
+      "temp_c": 0.08
+    },
+    {
+      "zone": "thermal_zone39",
+      "type": "pm6450_tz",
+      "temp_c": 37.0
+    },
+    {
+      "zone": "thermal_zone40",
+      "type": "xo-therm",
+      "temp_c": 39.47
+    },
+    {
+      "zone": "thermal_zone41",
+      "type": "pm6150l_tz",
+      "temp_c": 42.36
+    },
+    {
+      "zone": "thermal_zone42",
+      "type": "quiet_therm",
+      "temp_c": 38.5
+    },
+    {
+      "zone": "thermal_zone43",
+      "type": "pm7250b_tz",
+      "temp_c": 37.75
+    },
+    {
+      "zone": "thermal_zone44",
+      "type": "pa2_therm",
+      "temp_c": 37.34
+    },
+    {
+      "zone": "thermal_zone45",
+      "type": "pa1_therm",
+      "temp_c": 38.85
+    },
+    {
+      "zone": "thermal_zone46",
+      "type": "sys-therm-1",
+      "temp_c": -40.0
+    },
+    {
+      "zone": "thermal_zone47",
+      "type": "ap_therm",
+      "temp_c": 39.74
+    },
+    {
+      "zone": "thermal_zone48",
+      "type": "sys-therm-7",
+      "temp_c": -40.0
+    },
+    {
+      "zone": "thermal_zone49",
+      "type": "charger_therm",
+      "temp_c": 37.76
+    },
+    {
+      "zone": "thermal_zone50",
+      "type": "usb",
+      "temp_c": 25.0
+    },
+    {
+      "zone": "thermal_zone52",
+      "type": "battery",
+      "temp_c": 36.0
+    },
+    {
+      "zone": "thermal_zone53",
+      "type": "pa",
+      "temp_c": 39.75
+    },
+    {
+      "zone": "thermal_zone54",
+      "type": "pa1",
+      "temp_c": 37.46
+    },
+    {
+      "zone": "thermal_zone55",
+      "type": "bcl-warn",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone56",
+      "type": "sub1-modem-cfg",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone57",
+      "type": "sub1-lte-cc",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone58",
+      "type": "sub1_mcg_fr1_cc",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone59",
+      "type": "sub1_mcg_fr2_cc",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone60",
+      "type": "sub1_scg_fr1_cc",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone61",
+      "type": "sub1_scg_fr2_cc",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone62",
+      "type": "sdr0-pa",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone63",
+      "type": "sdr1-pa",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone64",
+      "type": "sdr0",
+      "temp_c": 32.0
+    },
+    {
+      "zone": "thermal_zone65",
+      "type": "sdr1",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone66",
+      "type": "mmw0",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone67",
+      "type": "mmw1",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone68",
+      "type": "mmw2",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone69",
+      "type": "mmw3",
+      "temp_c": -273.0
+    },
+    {
+      "zone": "thermal_zone70",
+      "type": "mmw-ific0",
+      "temp_c": -273.0
+    }
+  ],
+  "microbench": {
+    "iterations": 3,
+    "cold_read_fadvise": true,
+    "sha256_16mib_ms": 13.24,
+    "sha256_samples_ms": [
+      17.6,
+      13.24,
+      12.9
+    ],
+    "sha256_verify": "599b5bfc6502",
+    "seq_write_fsync_16mib_ms": 45.54,
+    "seq_write_samples_ms": [
+      53.95,
+      44.91,
+      45.54
+    ],
+    "seq_read_16mib_ms": 28.21,
+    "seq_read_samples_ms": [
+      28.21,
+      28.62,
+      27.87
+    ],
+    "rand4k_read_ops": 128,
+    "rand4k_read_p50_ms": 0.119,
+    "rand4k_read_p95_ms": 0.141,
+    "rand4k_read_p99_ms": 0.215
+  }
+}
