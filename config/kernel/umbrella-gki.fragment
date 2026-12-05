@@ -10,3 +10,17 @@ CONFIG_BLK_WBT_MQ=y
 CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
 CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y
 # CONFIG_RCU_LAZY_DEFAULT_OFF is not set
+
+# Trim non-kunzite foreign SoC and cloud-VM leaf drivers to keep Qualcomm ABL RAM footprint < 36 MiB
+# CONFIG_ARCH_SUNXI is not set
+# CONFIG_ARCH_HISI is not set
+# CONFIG_ARCH_TEGRA is not set
+# CONFIG_PCIE_KIRIN is not set
+# CONFIG_SERIAL_SAMSUNG is not set
+# CONFIG_SERIAL_SPRD is not set
+# CONFIG_BLK_DEV_NVME is not set
+# CONFIG_SCSI_UFSHCD_PCI is not set
+# CONFIG_VIRTIO_FS is not set
+# CONFIG_VHOST_VSOCK is not set
+# CONFIG_DAMON is not set
+# CONFIG_KUNIT_DEBUGFS is not set
