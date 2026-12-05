@@ -58,8 +58,8 @@
       "path": "common",
       "repository": "https://android.googlesource.com/kernel/common",
       "branch": "android15-6.6",
-      "commit": "c4127a25dcf3c8923daffa62632816f6acf0e135",
-      "linux_version": "6.6.118"
+      "commit": "79b0613b1469034890f89c55eca1f22691874e5b",
+      "linux_version": "6.6.144"
     },
     "external_dtc": {
       "path": "external/dtc",
