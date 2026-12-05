@@ -388,6 +388,11 @@ def main() -> None:
         help="Skip downloading full Clang/NDK binaries (for fast Bazel target query verification)",
     )
     parser.add_argument(
+        "--gki-only",
+        action="store_true",
+        help="Skip vendor devicetree checkout/patches for fast GKI boot-only builds",
+    )
+    parser.add_argument(
         "--reuse-existing",
         action="store_true",
         help="Reuse existing synced workspace (e.g. Termux) without wiping non-matching git trees",
@@ -454,20 +459,22 @@ def main() -> None:
             cname = fut_map[fut]
             provenance[cname] = fut.result()
 
-    dt_comp = components["kernel_devicetree"]
-    dt_dest = ws / dt_comp["path"]
-    if in_repo_role == "msm_kernel" and (umbrella_root / "arch/arm64/boot/dts/vendor/BUILD.bazel").is_file():
-        provenance["kernel_devicetree"] = provenance["msm_kernel"]
-    else:
-        provenance["kernel_devicetree"] = ensure_pinned_commit(
-            "kernel_devicetree",
-            dt_comp["repository"],
-            dt_dest,
-            dt_comp["commit"],
-            args.reuse_existing,
-        )
+    if not args.gki_only:
+        dt_comp = components["kernel_devicetree"]
+        dt_dest = ws / dt_comp["path"]
+        if in_repo_role == "msm_kernel" and (umbrella_root / "arch/arm64/boot/dts/vendor/BUILD.bazel").is_file():
+            provenance["kernel_devicetree"] = provenance["msm_kernel"]
+        else:
+            provenance["kernel_devicetree"] = ensure_pinned_commit(
+                "kernel_devicetree",
+                dt_comp["repository"],
+                dt_dest,
+                dt_comp["commit"],
+                args.reuse_existing,
+            )
 
-    for cname in ("common_kernel", "msm_kernel", "kernel_devicetree"):
+    patch_targets = ("common_kernel",) if args.gki_only else ("common_kernel", "msm_kernel", "kernel_devicetree")
+    for cname in patch_targets:
         if cname != in_repo_role and (ws / components[cname]["path"]).exists():
             applied_patches.extend(
                 apply_component_patches(umbrella_root, cname, ws / components[cname]["path"])
@@ -477,25 +484,19 @@ def main() -> None:
         check_kernel_source(ws / components["common_kernel"]["path"], manifest["gki_module_trust"])
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        aosp_futs = {
-            pool.submit(
-                ensure_aosp_branch,
-                repo_path,
-                ws / rel_dest,
-                rev or default_branch,
-            ): rel_dest
-            for repo_path, rel_dest, rev in AOSP_MINIMAL_PROJECTS
-        }
+        aosp_futs: dict[concurrent.futures.Future, str] = {}
+        # Start the two largest prebuilt downloads immediately alongside the smaller AOSP repos.
+        aosp_futs[pool.submit(ensure_clang_prebuilt, ws, default_branch, clang_version, args.query_only)] = (
+            "prebuilts/clang/host/linux-x86"
+        )
+        aosp_futs[pool.submit(ensure_ndk_prebuilt, ws, default_branch, args.query_only)] = (
+            "prebuilts/ndk-r26"
+        )
+        for repo_path, rel_dest, rev in AOSP_MINIMAL_PROJECTS:
+            aosp_futs[pool.submit(ensure_aosp_branch, repo_path, ws / rel_dest, rev or default_branch)] = rel_dest
         for fut in concurrent.futures.as_completed(aosp_futs):
             rel_dest = aosp_futs[fut]
             provenance[rel_dest] = fut.result()
-
-    provenance["prebuilts/clang/host/linux-x86"] = ensure_clang_prebuilt(
-        ws, default_branch, clang_version, args.query_only
-    )
-    provenance["prebuilts/ndk-r26"] = ensure_ndk_prebuilt(
-        ws, default_branch, args.query_only
-    )
 
     ensure_dtc_in_bzlmod(ws)
     wire_workspace_links(ws)
@@ -509,6 +510,7 @@ def main() -> None:
                 "clang_version": clang_version,
                 "in_repo_role": in_repo_role,
                 "query_only": args.query_only,
+                "gki_only": args.gki_only,
                 "applied_patches": applied_patches,
                 "repositories": provenance,
             },

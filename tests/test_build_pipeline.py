@@ -328,6 +328,76 @@ class BuildPipelineTests(unittest.TestCase):
             if "tools/bazel" in line or "verify_build_artifacts.py" in line or "setup_kleaf_workspace.py" in line:
                 self.assertNotIn("|| true", line)
 
+    def test_verify_build_artifacts_gki_boot_only_abl_and_abi_gates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp) / "dist"
+            dist.mkdir()
+            gki_cfg = "\n".join([
+                "CONFIG_MODULES=y",
+                "CONFIG_MODVERSIONS=y",
+                "CONFIG_MODULE_SIG=y",
+                "CONFIG_MODULE_SIG_ALL=y",
+                "# CONFIG_MODULE_SIG_PROTECT is not set",
+                "CONFIG_CFI_CLANG=y",
+                "CONFIG_SHADOW_CALL_STACK=y",
+                "CONFIG_TRIM_UNUSED_KSYMS=y",
+                "CONFIG_PREEMPT=y",
+            ]) + "\n"
+
+            def make_arm64_img(hdr_image_size: int) -> bytes:
+                hdr = bytearray(64)
+                hdr[0:2] = b"MZ"
+                struct.pack_into("<QQQ", hdr, 8, 0, hdr_image_size, 0xA)
+                hdr[0x38:0x3C] = b"ARMd"
+                return bytes(hdr) + b"IKCFG_ST" + gzip.compress(gki_cfg.encode()) + b"IKCFG_ED"
+
+            sym_lines = [f"0x{i:08x}\tkmi_sym_{i}\tvmlinux\tEXPORT_SYMBOL_GPL" for i in range(2100)]
+            (dist / "gki.Module.symvers").write_text("\n".join(sym_lines) + "\n", encoding="utf-8")
+
+            baseline_gz = Path(tmp) / "stock-abi.json.gz"
+            baseline_gz.write_bytes(gzip.compress(json.dumps({
+                "modules": [{"module": "sample.ko", "imported_symbols": {"kmi_sym_42": "0x0000002a"}}]
+            }).encode()))
+
+            report_file = Path(tmp) / "report.json"
+            # 1) Valid <36 MiB image + matching stock ABI -> PASS
+            (dist / "Image").write_bytes(make_arm64_img(35 * 1024 * 1024))
+            cmd = [
+                sys.executable, str(ROOT / "tools/verify_build_artifacts.py"),
+                "--mode", "gki_boot_only", "--max-abl-mib", "36",
+                "--dist-dir", str(dist),
+                "--stock-module-baseline", str(baseline_gz),
+                "--require-compatibility",
+                "--report-out", str(report_file),
+            ]
+            ok = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, msg=ok.stderr + ok.stdout)
+            rep = json.loads(report_file.read_text(encoding="utf-8"))
+            self.assertTrue(rep["build_verification_passed"])
+            self.assertTrue(rep["compatibility_verified"])
+            self.assertTrue(rep["arm64_image"]["under_abl_limit"])
+            self.assertTrue(rep["stock_gki_abi"]["compatible"])
+
+            # 2) Oversized >=36 MiB image -> FAIL (Qualcomm ABL limit guard)
+            (dist / "Image").write_bytes(make_arm64_img(37 * 1024 * 1024))
+            (dist / "gki.config").unlink()
+            too_big = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(too_big.returncode, 1)
+            rep_big = json.loads(report_file.read_text(encoding="utf-8"))
+            self.assertFalse(rep_big["arm64_image"]["under_abl_limit"])
+            self.assertTrue(any("exceeds Qualcomm ABL limit" in e for e in rep_big["errors"]))
+
+            # 3) CRC mismatch in stock ABI baseline -> FAIL
+            (dist / "Image").write_bytes(make_arm64_img(35 * 1024 * 1024))
+            (dist / "gki.config").unlink()
+            baseline_gz.write_bytes(gzip.compress(json.dumps({
+                "modules": [{"module": "sample.ko", "imported_symbols": {"kmi_sym_42": "0xdeadbeef"}}]
+            }).encode()))
+            bad_abi = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(bad_abi.returncode, 1)
+            rep_abi = json.loads(report_file.read_text(encoding="utf-8"))
+            self.assertTrue(any("stock module ABI gate FAILED" in e for e in rep_abi["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

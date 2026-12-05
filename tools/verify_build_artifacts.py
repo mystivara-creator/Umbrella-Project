@@ -155,9 +155,203 @@ def inspect_boot_header(img_path: Path) -> dict[str, object]:
     return {"type": "raw_or_sparse_image", "size_bytes": img_path.stat().st_size}
 
 
+def inspect_arm64_image(img_path: Path, max_abl_mib: int = 36) -> dict[str, object]:
+    """Validate uncompressed ARM64 Linux Image magic ('ARMd' at 0x38) and ABL RAM-size bound."""
+    with img_path.open("rb") as stream:
+        head = stream.read(64)
+    if len(head) < 64 or head[0x38:0x3C] != b"ARMd":
+        raise ValueError("Invalid ARM64 Linux Image (missing 'ARMd' magic at offset 0x38)")
+    text_offset, image_size, flags = struct.unpack_from("<QQQ", head, 8)
+    limit_bytes = max_abl_mib * 1024 * 1024
+    return {
+        "file_size_bytes": img_path.stat().st_size,
+        "text_offset": hex(text_offset),
+        "hdr_image_size_bytes": image_size,
+        "hdr_image_size_mib": round(image_size / (1024 * 1024), 2),
+        "max_abl_mib": max_abl_mib,
+        "under_abl_limit": image_size < limit_bytes,
+        "flags": hex(flags),
+    }
+
+
+def verify_gki_boot_only(
+    dist_dir: Path,
+    manifest: dict,
+    stock_module_baseline: str,
+    max_abl_mib: int,
+    report_out: str,
+    require_compatibility: bool,
+) -> None:
+    errors: list[str] = []
+    warnings: list[str] = []
+    compatibility_blockers: list[str] = []
+
+    image_path = dist_dir / "Image"
+    gki_symvers_path = dist_dir / "gki.Module.symvers"
+    artifacts_summary: dict[str, object] = {}
+    for core_file in ("Image", "Image.lz4", "System.map", "gki.config", "gki.Module.symvers"):
+        fp = dist_dir / core_file
+        if fp.is_file():
+            artifacts_summary[core_file] = {
+                "size_bytes": fp.stat().st_size,
+                "sha256": sha256_file(fp),
+            }
+
+    arm64_header: dict[str, object] = {}
+    if not image_path.is_file():
+        errors.append("Missing arm64 kernel Image in dist directory")
+    else:
+        try:
+            arm64_header = inspect_arm64_image(image_path, max_abl_mib=max_abl_mib)
+            if not arm64_header["under_abl_limit"]:
+                errors.append(
+                    f"ARM64 Image hdr_image_size ({arm64_header['hdr_image_size_mib']} MiB) "
+                    f"exceeds Qualcomm ABL limit ({max_abl_mib} MiB)"
+                )
+        except ValueError as exc:
+            errors.append(f"ARM64 Image header check failed: {exc}")
+
+    gki_config_report: dict[str, object] = {}
+    gki_config_source = "dist/gki.config"
+    if not (dist_dir / "gki.config").is_file() and image_path.is_file():
+        try:
+            embedded_config = extract_embedded_kconfig(image_path)
+            (dist_dir / "gki.config").write_bytes(embedded_config)
+            gki_config_source = "Image/IKCONFIG"
+            artifacts_summary["gki.config"] = {
+                "size_bytes": len(embedded_config),
+                "sha256": sha256_file(dist_dir / "gki.config"),
+            }
+        except ValueError as exc:
+            errors.append(f"GKI embedded IKCONFIG missing or invalid: {exc}")
+
+    if (dist_dir / "gki.config").is_file():
+        gki_cfg = parse_kconfig(dist_dir / "gki.config")
+        for key, expected in {**CRITICAL_CONFIGS, "CONFIG_MODULE_SIG_ALL": "y"}.items():
+            actual = gki_cfg.get(key, "MISSING")
+            gki_config_report[key] = {"expected": expected, "actual": actual}
+            if actual != expected:
+                errors.append(f"Critical GKI Kconfig mismatch: {key}={actual} (expected {expected})")
+        # Boot-only mode requires CONFIG_MODULE_SIG_PROTECT=n so stock system_dlkm_modprobe.sh loads all 96 stock GKI modules.
+        sig_protect = gki_cfg.get("CONFIG_MODULE_SIG_PROTECT", "n")
+        gki_config_report["CONFIG_MODULE_SIG_PROTECT"] = {"expected": "n", "actual": sig_protect}
+        if sig_protect != "n":
+            errors.append(
+                f"Boot-only GKI requires CONFIG_MODULE_SIG_PROTECT=n for stock system_dlkm compatibility, got {sig_protect}"
+            )
+    else:
+        errors.append("GKI .config / IKCONFIG unavailable")
+
+    symvers_report: dict[str, object] = {}
+    if not gki_symvers_path.is_file():
+        errors.append("Missing gki.Module.symvers in dist directory")
+    else:
+        lines = [
+            ln.split("\t")
+            for ln in gki_symvers_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            if ln.strip()
+        ]
+        vmlinux_syms = [ln for ln in lines if len(ln) >= 3 and ln[2] == "vmlinux"]
+        symvers_report = {
+            "total_exported_symbols": len(lines),
+            "vmlinux_kmi_symbols": len(vmlinux_syms),
+        }
+        if len(vmlinux_syms) < 2000:
+            errors.append(f"Unexpectedly low vmlinux exported KMI symbol count: {len(vmlinux_syms)}")
+
+    stock_abi_report: dict[str, object] = {"present": False}
+    if stock_module_baseline:
+        baseline_path = Path(stock_module_baseline).expanduser()
+        if not baseline_path.is_file():
+            errors.append(f"Stock module baseline not found: {baseline_path}")
+        elif gki_symvers_path.is_file():
+            try:
+                stock_abi = audit_stock_module_abi(baseline_path, dist_dir, gki_only=True)
+                stock_abi_report = {"present": True, **stock_abi}
+                if not stock_abi["compatible"]:
+                    counts = stock_abi["counts"]
+                    summary = ", ".join(f"{k}={v}" for k, v in counts.items() if k != "matched")
+                    errors.append(f"GKI vmlinux stock module ABI gate FAILED: {summary}")
+            except (ValueError, KeyError, TypeError, OSError, json.JSONDecodeError) as exc:
+                errors.append(f"Invalid stock module ABI baseline: {exc}")
+    else:
+        compatibility_blockers.append("Stock module ABI baseline not supplied for --gki-only CRC gate")
+
+    report = {
+        "mode": "gki_boot_only",
+        "device": manifest["device"],
+        "codename": manifest["codename"],
+        "build_strategy": "gki_boot_only",
+        "source_commits": {
+            "common_kernel": manifest["components"]["common_kernel"]["commit"],
+            "kernel_build": manifest["components"]["kernel_build"]["commit"],
+        },
+        "core_artifacts": artifacts_summary,
+        "arm64_image": arm64_header,
+        "gki_kconfig": gki_config_report,
+        "gki_config_source": gki_config_source if gki_config_report else None,
+        "symvers": symvers_report,
+        "stock_gki_abi": stock_abi_report,
+        "warnings": warnings,
+        "errors": errors,
+        "build_verification_passed": len(errors) == 0,
+        "compatibility_blockers": compatibility_blockers,
+        "compatibility_verified": len(compatibility_blockers) == 0 and len(errors) == 0,
+        "flash_approved": False,
+        "flash_gate_reason": (
+            "GKI boot-only binary passed ARM64 ABL size (<36 MiB), IKCONFIG, and vmlinux stock ABI CRC gates; "
+            "always verify via temporary 'fastboot boot' with stock boot_b backup before permanent flashing."
+        ),
+    }
+
+    out_path = Path(report_out) if report_out else (dist_dir / "umbrella-build-report.json")
+    out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    print("=== UMBRELLA GKI BOOT-ONLY ARTIFACT VERIFICATION ===")
+    print(f"Dist directory : {dist_dir}")
+    print(f"Core artifacts : {', '.join(artifacts_summary.keys()) or 'NONE'}")
+    if arm64_header:
+        print(
+            f"ARM64 Image    : file={arm64_header['file_size_bytes']} B | "
+            f"hdr_image_size={arm64_header['hdr_image_size_mib']} MiB "
+            f"(< {max_abl_mib} MiB ABL limit: {arm64_header['under_abl_limit']})"
+        )
+    if stock_abi_report.get("present"):
+        c = stock_abi_report["counts"]
+        print(
+            f"Stock GKI ABI  : {c['matched']}/{stock_abi_report['import_count']} vmlinux symbols matched "
+            f"(compatible={stock_abi_report['compatible']})"
+        )
+    print(f"Report written : {out_path}")
+    for w in warnings:
+        print(f"WARN: {w}")
+    for blocker in compatibility_blockers:
+        print(f"BLOCKER: {blocker}")
+    if errors:
+        for e in errors:
+            print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+    if require_compatibility and compatibility_blockers:
+        print("Compatibility gate FAILED: unresolved blockers", file=sys.stderr)
+        sys.exit(2)
+    print("Verification status: PASS (GKI boot-only ABL + IKCONFIG + stock vmlinux ABI verified)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify Umbrella Kleaf build artifacts")
     parser.add_argument("--dist-dir", required=True, help="Path to Kleaf dist output directory")
+    parser.add_argument(
+        "--mode",
+        choices=("full_mixed_build", "gki_boot_only"),
+        default="full_mixed_build",
+        help="Verification scope: full_mixed_build (GKI+vendor) or gki_boot_only (fast GKI core gate)",
+    )
+    parser.add_argument(
+        "--max-abl-mib",
+        type=int,
+        default=36,
+        help="Maximum ARM64 Image hdr_image_size in MiB allowed by Qualcomm ABL (default: 36)",
+    )
     parser.add_argument(
         "--stock-symvers",
         default="",
@@ -165,7 +359,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--stock-module-baseline", default="",
-        help="Optional JSON metadata baseline of stock module imported CRCs",
+        help="Optional JSON/JSON.GZ metadata baseline of stock module imported CRCs",
     )
     parser.add_argument(
         "--require-compatibility",
@@ -189,6 +383,16 @@ def main() -> None:
         raise RuntimeError(f"Dist directory does not exist: {dist_dir}")
 
     manifest = json.loads(SOURCE_MANIFEST.read_text(encoding="utf-8"))
+    if args.mode == "gki_boot_only":
+        verify_gki_boot_only(
+            dist_dir=dist_dir,
+            manifest=manifest,
+            stock_module_baseline=args.stock_module_baseline,
+            max_abl_mib=args.max_abl_mib,
+            report_out=args.report_out,
+            require_compatibility=args.require_compatibility,
+        )
+        return
     errors: list[str] = []
     warnings: list[str] = []
     compatibility_blockers: list[str] = []

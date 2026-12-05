@@ -152,6 +152,22 @@ class StockModuleAbiTests(unittest.TestCase):
             self.assertEqual(report["counts"]["matched"], 1)
             self.assertEqual(report["counts"]["missing_export"], 0)
 
+    def test_gzipped_baseline_supported(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            payload = json.dumps({
+                "modules": [{"module": "sample.ko", "imported_symbols": {"module_layout": "0x12345678"}}]
+            }).encode("utf-8")
+            gz_path = base / "baseline.json.gz"
+            gz_path.write_bytes(gzip.compress(payload))
+            (base / "gki.Module.symvers").write_text(
+                "0x12345678\tmodule_layout\tvmlinux\tEXPORT_SYMBOL\n"
+            )
+            report = audit(gz_path, base, gki_only=True)
+            self.assertTrue(report["compatible"])
+            self.assertEqual(report["counts"]["matched"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

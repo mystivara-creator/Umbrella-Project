@@ -6,13 +6,14 @@ on:
       build_mode:
         description: "Pipeline execution depth"
         required: true
-        default: "full_build"
+        default: "gki_boot_only"
         type: choice
         options:
-          - full_build
+          - gki_boot_only
+          - full_mixed_build
           - query_and_config_only
       variant:
-        description: "Qualcomm/Xiaomi Kleaf target variant"
+        description: "Qualcomm/Xiaomi Kleaf target variant (full_mixed_build only)"
         required: true
         default: "perf"
         type: choice
@@ -37,50 +38,26 @@ on:
       - 'tools/import_kernel_tree.py'
       - 'tools/setup_kleaf_workspace.py'
       - 'tools/verify_build_artifacts.py'
+      - 'tools/audit_stock_module_abi.py'
       - 'tools/gki_module_trust.py'
       - 'config/keys/**'
+      - 'config/compatibility/kunzite-china-stock-abi.json.gz'
       - 'tests/test_build_pipeline.py'
       - 'tests/test_kernel_tree_import.py'
-      - 'arch/**'
-      - 'block/**'
-      - 'certs/**'
-      - 'crypto/**'
-      - 'drivers/**'
-      - 'fs/**'
-      - 'include/**'
-      - 'init/**'
-      - 'io_uring/**'
-      - 'ipc/**'
-      - 'kernel/**'
-      - 'lib/**'
-      - 'mm/**'
-      - 'net/**'
-      - 'rust/**'
-      - 'scripts/**'
-      - 'security/**'
-      - 'sound/**'
-      - 'usr/**'
-      - 'virt/**'
-      - 'android/**'
       - 'patches/**'
-      - 'Makefile'
-      - 'Kbuild'
-      - 'Kconfig'
-      - 'BUILD.bazel'
-      - '*.bzl'
 
 permissions:
   contents: read
 
 concurrency:
-  group: umbrella-kernel-build-${{ github.ref }}
+  group: umbrella-kernel-build-${{ github.ref }}-${{ inputs.root_variant || 'ksu_next' }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build kunzite ARM64 (${{ inputs.variant || 'perf' }} / ${{ inputs.root_variant || 'ksu_next' }})
+    name: Build kunzite ARM64 (${{ inputs.build_mode || 'gki_boot_only' }} / ${{ inputs.root_variant || 'ksu_next' }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 180
 
     env:
       KLEAF_WS: ${{ github.workspace }}/.umbrella-workspace/android-kernel
@@ -88,7 +65,10 @@ jobs:
       BAZEL_DISK_CACHE: ${{ github.workspace }}/.umbrella-workspace/bazel-disk-cache
       TARGET_VARIANT: ${{ inputs.variant || 'perf' }}
       ROOT_VARIANT: ${{ inputs.root_variant || 'ksu_next' }}
-      BUILD_MODE: ${{ inputs.build_mode || 'full_build' }}
+      BUILD_MODE: ${{ inputs.build_mode || 'gki_boot_only' }}
+      KSU_NEXT_TAG: "v3.4.2"
+      KSU_NEXT_SHA: "4c706b5938665866ebe16944a481a7b91e3396af"
+      KSU_NEXT_VERSION: "33355"
 
     steps:
       - name: Checkout Umbrella repository
@@ -103,39 +83,56 @@ jobs:
           python3 tools/validate_coreflow_contract.py
           python3 tools/source_audit.py
           python3 tools/validate_regions.py
+          python3 -m unittest discover -s tests -p 'test_*.py'
 
-      - name: Reclaim runner disk capacity & install host prerequisites
+      - name: Ensure runner disk capacity & host prerequisites
         run: |
-          echo "=== Disk usage BEFORE cleanup ==="
-          df -h / "$RUNNER_TEMP"
-          sudo rm -rf \
-            /usr/share/dotnet \
-            /usr/local/lib/android \
-            /opt/ghc \
-            /opt/hostedtoolcache/CodeQL \
-            /usr/local/share/boost
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            bc bison cpio findutils flex libelf-dev libssl-dev lz4 pahole perl rsync zstd
-          echo "=== Disk usage AFTER cleanup ==="
-          df -h / "$RUNNER_TEMP"
+          FREE_GB=$(df -BG --output=avail / | tail -n1 | tr -dc '0-9')
+          MIN_GB=$([ "$BUILD_MODE" = "gki_boot_only" ] && echo 20 || echo 28)
+          echo "Free disk on /: ${FREE_GB} GiB (required >= ${MIN_GB} GiB for ${BUILD_MODE})"
+          if [ "$FREE_GB" -lt "$MIN_GB" ]; then
+            sudo rm -rf /usr/local/lib/android &
+            sudo rm -rf /usr/share/dotnet &
+            sudo rm -rf /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost &
+            wait
+            df -h /
+          fi
+          MISSING_PKGS=""
+          for bin_pkg in "bc:bc" "bison:bison" "cpio:cpio" "flex:flex" "lz4:lz4" "pahole:pahole" "rsync:rsync" "zstd:zstd"; do
+            bin="${bin_pkg%%:*}"
+            pkg="${bin_pkg#*:}"
+            command -v "$bin" >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS $pkg"
+          done
+          dpkg -s libelf-dev libssl-dev >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS libelf-dev libssl-dev"
+          if [ -n "$MISSING_PKGS" ]; then
+            echo "Installing missing host prerequisites:$MISSING_PKGS"
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends $MISSING_PKGS
+          else
+            echo "All host prerequisites already present."
+          fi
 
       - name: Restore Bazel action cache
         uses: actions/cache@v4
         with:
           path: ${{ env.BAZEL_DISK_CACHE }}
-          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.TARGET_VARIANT }}-${{ hashFiles('config/sources/kernel-source.json') }}
+          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ hashFiles('config/sources/kernel-source.json', 'patches/**') }}
           restore-keys: |
-            umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.TARGET_VARIANT }}-
+            umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-
+            umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-
             umbrella-kleaf-${{ runner.os }}-kunzite-
 
       - name: Assemble SHA-pinned Kleaf + Xiaomi kunzite workspace
         run: |
           mkdir -p "$KLEAF_WS" "$BAZEL_OUT_ROOT" "$BAZEL_DISK_CACHE"
-          python3 tools/setup_kleaf_workspace.py \
-            --workspace "$KLEAF_WS" \
-            --jobs 4 \
-            --min-free-gb 24
+          SETUP_ARGS=(--workspace "$KLEAF_WS" --jobs 8 --min-free-gb 18)
+          if [ "$BUILD_MODE" = "gki_boot_only" ]; then
+            SETUP_ARGS+=(--gki-only)
+          elif [ "$BUILD_MODE" = "query_and_config_only" ]; then
+            SETUP_ARGS+=(--query-only)
+          fi
+          python3 tools/setup_kleaf_workspace.py "${SETUP_ARGS[@]}"
+
           mkdir -p "$KLEAF_WS/umbrella_config"
           cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
           # 6.6.144-Umbrella-Mystivara boot-only fragment (F3 Iterasi 2)
@@ -145,18 +142,24 @@ jobs:
           CONFIG_DEFAULT_TCP_CONG="bbr"
           CONFIG_BLK_WBT_MQ=y
           EOF
+
           if [ "$ROOT_VARIANT" = "ksu_next" ]; then
             echo "CONFIG_KSU=y" >> "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment"
-            # Integrate KernelSU-Next v3.4.2 directly inside common/drivers/kernelsu (hermetic for Bazel sandbox)
+            # Fetch exact SHA-pinned KernelSU-Next v3.4.2 (shallow, immutable, hermetic for Bazel sandbox)
             KSU_TMP="$RUNNER_TEMP/KernelSU-Next"
             rm -rf "$KSU_TMP" "$KLEAF_WS/common/drivers/kernelsu"
-            git clone --branch v3.4.2 https://github.com/KernelSU-Next/KernelSU-Next.git "$KSU_TMP"
-            KSU_VER=$((30000 + $(git -C "$KSU_TMP" rev-list --count HEAD)))
-            echo "Integrating KernelSU-Next v3.4.2 (KSU_VERSION=$KSU_VER)"
+            mkdir -p "$KSU_TMP"
+            git -C "$KSU_TMP" init -q
+            git -C "$KSU_TMP" fetch --depth=1 https://github.com/KernelSU-Next/KernelSU-Next.git "$KSU_NEXT_SHA"
+            git -C "$KSU_TMP" checkout -q --detach FETCH_HEAD
+            ACTUAL_KSU_SHA="$(git -C "$KSU_TMP" rev-parse HEAD)"
+            test "$ACTUAL_KSU_SHA" = "$KSU_NEXT_SHA"
+            echo "Integrating pinned KernelSU-Next ${KSU_NEXT_TAG} @ ${ACTUAL_KSU_SHA:0:12} (KSU_VERSION=${KSU_NEXT_VERSION})"
             cp -rL "$KSU_TMP/kernel" "$KLEAF_WS/common/drivers/kernelsu"
             test -f "$KLEAF_WS/common/drivers/kernelsu/include/uapi/app_profile.h"
-            sed -i "s/KSU_VERSION_FALLBACK := 1/KSU_VERSION_FALLBACK := ${KSU_VER}/" "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
-            sed -i 's/KSU_VERSION_TAG_FALLBACK := v0.0.1/KSU_VERSION_TAG_FALLBACK := v3.4.2/' "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
+            sed -i "s/KSU_VERSION_FALLBACK := 1/KSU_VERSION_FALLBACK := ${KSU_NEXT_VERSION}/" "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
+            sed -i "s/KSU_VERSION_TAG_FALLBACK := v0.0.1/KSU_VERSION_TAG_FALLBACK := ${KSU_NEXT_TAG}/" "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
+            grep -q "KSU_VERSION_FALLBACK := ${KSU_NEXT_VERSION}" "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
             echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> "$KLEAF_WS/common/drivers/kernelsu/Kbuild"
             grep -q 'drivers/kernelsu' "$KLEAF_WS/common/drivers/Makefile" || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> "$KLEAF_WS/common/drivers/Makefile"
             grep -q 'drivers/kernelsu/Kconfig' "$KLEAF_WS/common/drivers/Kconfig" || sed -i '$i source "drivers/kernelsu/Kconfig"' "$KLEAF_WS/common/drivers/Kconfig"
@@ -164,20 +167,28 @@ jobs:
           else
             echo "Building pure Vanilla variant (no built-in KernelSU)"
           fi
+
           cat > "$KLEAF_WS/umbrella_config/BUILD.bazel" <<'EOF'
           exports_files(["gki_stock_compat.fragment"])
           EOF
-          # Produce concise 6.6.144-Umbrella-Mystivara release string for common while keeping msm-kernel untouched
+
+          # Produce concise 6.6.144-Umbrella-Mystivara release string for common (fail-closed verification)
           sed -i 's/echo \$scmversion/if [ "$KERNEL_DIR" = "common" ]; then echo ""; else echo $scmversion; fi/' \
             "$KLEAF_WS/build/kernel/kleaf/impl/stamp.bzl"
-          # Stamp official Umbrella@Mystivara identity in /proc/version
+          grep -q 'if \[ "\$KERNEL_DIR" = "common" \]' "$KLEAF_WS/build/kernel/kleaf/impl/stamp.bzl"
+
+          # Stamp official Umbrella@Mystivara identity in /proc/version (fail-closed verification)
           sed -i 's/export KBUILD_BUILD_USER=kleaf/export KBUILD_BUILD_USER=Umbrella\n          export KBUILD_BUILD_HOST=Mystivara/' \
             "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
+          grep -q 'export KBUILD_BUILD_USER=Umbrella' "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
+          grep -q 'export KBUILD_BUILD_HOST=Mystivara' "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
+
           # Keep common/ git status clean for --config=stamp after applying verified KMI-safe Umbrella patches
           git -C "$KLEAF_WS/common" diff --name-only | xargs -r git -C "$KLEAF_WS/common" update-index --assume-unchanged
           cat "$KLEAF_WS/workspace-provenance.json"
 
       - name: Verify Bazel target graph for kunzite
+        if: ${{ env.BUILD_MODE != 'gki_boot_only' }}
         run: |
           cd "$KLEAF_WS"
           TARGET_BASE="//msm-kernel:kunzite_${TARGET_VARIANT}"
@@ -204,6 +215,7 @@ jobs:
             --output=label
 
       - name: Validate Bazel analysis & merged Kconfig generation
+        if: ${{ env.BUILD_MODE != 'gki_boot_only' }}
         run: |
           cd "$KLEAF_WS"
           tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
@@ -219,20 +231,21 @@ jobs:
             "//msm-kernel:kunzite_${TARGET_VARIANT}_build_config" \
             "//msm-kernel/arch/arm64/boot/dts/vendor:msm_dt"
 
-      - name: Compile ARM64 GKI + Qualcomm/Xiaomi kunzite kernel & modules
+      - name: Compile ARM64 GKI kernel (and optional vendor mixed build)
         id: build_compile
-        if: ${{ (inputs.build_mode || 'full_build') == 'full_build' }}
+        if: ${{ env.BUILD_MODE != 'query_and_config_only' }}
         run: |
           cd "$KLEAF_WS"
           DIST_DIR="$KLEAF_WS/out/msm-kernel-kunzite-${TARGET_VARIANT}/dist"
           mkdir -p "$DIST_DIR"
+          NJOBS="$(nproc)"
 
           COMMON_FLAGS=(
             --config=stamp
             --extra_git_project=common
             --nokmi_symbol_list_strict_mode
             --disk_cache="$BAZEL_DISK_CACHE"
-            --jobs=4
+            --jobs="$NJOBS"
             --verbose_failures
             --define=FACTORY_BUILD=None
             --user_kmi_symbol_lists=//msm-kernel:android/abi_gki_aarch64_qcom
@@ -244,21 +257,24 @@ jobs:
             --//msm-kernel:skip_abi=true
           )
 
-          echo "=== Stage 1/3: Building core GKI //common:kernel_aarch64 + //common:kernel_aarch64_images ==="
+          GKI_TARGETS=(//common:kernel_aarch64)
+          if [ "$BUILD_MODE" = "full_mixed_build" ]; then
+            GKI_TARGETS+=(//common:kernel_aarch64_images)
+          fi
+
+          echo "=== Stage 1: Building core GKI (${GKI_TARGETS[*]}) with --jobs=${NJOBS} ==="
           tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
             "${COMMON_FLAGS[@]}" \
             --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment \
-            //common:kernel_aarch64 \
-            //common:kernel_aarch64_images
+            "${GKI_TARGETS[@]}"
 
           GKI_BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment bazel-bin)"
           cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/Image" "$DIST_DIR/"
-          if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/Image.lz4" ]; then
-            cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/Image.lz4" "$DIST_DIR/"
-          fi
-          if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/System.map" ]; then
-            cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/System.map" "$DIST_DIR/"
-          fi
+          for opt_file in Image.lz4 System.map; do
+            if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/$opt_file" ]; then
+              cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/$opt_file" "$DIST_DIR/"
+            fi
+          done
           for spec in ".config:gki.config" "Module.symvers:gki.Module.symvers"; do
             src="${spec%%:*}"
             dst="${spec#*:}"
@@ -268,14 +284,8 @@ jobs:
               echo "::warning::GKI $src is not exposed in bazel-bin; not copying $dst"
             fi
           done
-          for img in boot.img init_boot.img system_dlkm.ext4.img system_dlkm.erofs.img; do
-            found="$(find "$GKI_BAZEL_BIN/common" -maxdepth 3 -name "$img" | head -n 1 || true)"
-            if [ -n "$found" ]; then
-              cp -Lf "$found" "$DIST_DIR/"
-            fi
-          done
 
-          echo "=== Stage 1/3 Binary Guard (banner, <36 MiB ABL limit, IKCFG) ==="
+          echo "=== Stage 1 Binary Guard (banner, <36 MiB ABL limit, IKCFG) ==="
           python3 - "$DIST_DIR/Image" "$ROOT_VARIANT" <<'PYEOF'
           import gzip, pathlib, struct, sys
           b = pathlib.Path(sys.argv[1]).read_bytes()
@@ -286,7 +296,12 @@ jobs:
           assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
           st = b.find(b"IKCFG_ST"); ed = b.find(b"IKCFG_ED", st)
           cfg = set(gzip.decompress(b[st+8:ed]).decode().splitlines())
-          required = ['CONFIG_LOCALVERSION="-Umbrella-Mystivara"', '# CONFIG_MODULE_SIG_PROTECT is not set', 'CONFIG_DEFAULT_BBR=y', 'CONFIG_BLK_WBT_MQ=y']
+          required = [
+              'CONFIG_LOCALVERSION="-Umbrella-Mystivara"',
+              '# CONFIG_MODULE_SIG_PROTECT is not set',
+              'CONFIG_DEFAULT_BBR=y',
+              'CONFIG_BLK_WBT_MQ=y',
+          ]
           if root_variant == "ksu_next":
               required.append('CONFIG_KSU=y')
           for req in required:
@@ -296,45 +311,60 @@ jobs:
           print(f"Stage 1 Binary Guard ({root_variant}): PASS")
           PYEOF
 
-          echo "=== Stage 2/3: Building vendor //msm-kernel:kunzite_${TARGET_VARIANT} + _images ==="
-          tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
-            "${COMMON_FLAGS[@]}" \
-            "//msm-kernel:kunzite_${TARGET_VARIANT}" \
-            "//msm-kernel:kunzite_${TARGET_VARIANT}_images"
+          if [ "$BUILD_MODE" = "full_mixed_build" ]; then
+            for img in boot.img init_boot.img system_dlkm.ext4.img system_dlkm.erofs.img; do
+              found="$(find "$GKI_BAZEL_BIN/common" -maxdepth 3 -name "$img" | head -n 1 || true)"
+              if [ -n "$found" ]; then
+                cp -Lf "$found" "$DIST_DIR/"
+              fi
+            done
 
-          echo "=== Stage 3/3: Collecting vendor artifacts into $DIST_DIR ==="
-          BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" bazel-bin)"
-          VENDOR_OUT="$BAZEL_BIN/msm-kernel/kunzite_${TARGET_VARIANT}"
-          for filename in .config Module.symvers; do
-            if [ -f "$VENDOR_OUT/$filename" ]; then
-              cp -Lf "$VENDOR_OUT/$filename" "$DIST_DIR/$filename"
-            else
-              echo "::warning::Vendor $filename is not exposed in bazel-bin"
+            echo "=== Stage 2: Building vendor //msm-kernel:kunzite_${TARGET_VARIANT} + _images ==="
+            tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
+              "${COMMON_FLAGS[@]}" \
+              "//msm-kernel:kunzite_${TARGET_VARIANT}" \
+              "//msm-kernel:kunzite_${TARGET_VARIANT}_images"
+
+            BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" bazel-bin)"
+            VENDOR_OUT="$BAZEL_BIN/msm-kernel/kunzite_${TARGET_VARIANT}"
+            for filename in .config Module.symvers; do
+              if [ -f "$VENDOR_OUT/$filename" ]; then
+                cp -Lf "$VENDOR_OUT/$filename" "$DIST_DIR/$filename"
+              else
+                echo "::warning::Vendor $filename is not exposed in bazel-bin"
+              fi
+            done
+            find "$VENDOR_OUT" -type f \( -name "*.ko" -o -name "*.dtb" -o -name "*.dtbo" \) \
+              -exec cp -Lf {} "$DIST_DIR/" \;
+
+            VENDOR_IMG_OUT="$BAZEL_BIN/msm-kernel/kunzite_${TARGET_VARIANT}_images"
+            if [ -d "$VENDOR_IMG_OUT" ]; then
+              find "$VENDOR_IMG_OUT" -type f -name "*.img" -exec cp -Lf {} "$DIST_DIR/" \;
             fi
-          done
-          find "$VENDOR_OUT" -type f \( -name "*.ko" -o -name "*.dtb" -o -name "*.dtbo" \) \
-            -exec cp -Lf {} "$DIST_DIR/" \;
-
-          VENDOR_IMG_OUT="$BAZEL_BIN/msm-kernel/kunzite_${TARGET_VARIANT}_images"
-          if [ -d "$VENDOR_IMG_OUT" ]; then
-            find "$VENDOR_IMG_OUT" -type f -name "*.img" -exec cp -Lf {} "$DIST_DIR/" \;
           fi
 
           cp -Lf "$KLEAF_WS/workspace-provenance.json" "$DIST_DIR/workspace-provenance.json"
-          echo "=== Bazel output inventory (diagnostic, bounded) ==="
-          find "$BAZEL_BIN/common" -maxdepth 4 -type f -name 'Module.symvers' -print | head -n 40 || true
-          find "$BAZEL_BIN/common" -maxdepth 4 -type f -name '*config*' -print | head -n 40 || true
-          find "$BAZEL_BIN/common" -maxdepth 4 -type f -name '*.img' -print | head -n 40 || true
           echo "=== Dist artifact inventory ==="
-          find "$DIST_DIR" -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort | head -n 100
+          find "$DIST_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort | head -n 100
 
       - name: Run Phase E compatibility & artifact verification
-        if: ${{ (inputs.build_mode || 'full_build') == 'full_build' }}
+        if: ${{ env.BUILD_MODE != 'query_and_config_only' }}
         run: |
           DIST_DIR="$KLEAF_WS/out/msm-kernel-kunzite-${TARGET_VARIANT}/dist"
-          python3 tools/verify_build_artifacts.py \
-            --dist-dir "$DIST_DIR" \
-            --report-out "$DIST_DIR/umbrella-build-report.json"
+          if [ "$BUILD_MODE" = "gki_boot_only" ]; then
+            python3 tools/verify_build_artifacts.py \
+              --mode gki_boot_only \
+              --max-abl-mib 36 \
+              --dist-dir "$DIST_DIR" \
+              --stock-module-baseline config/compatibility/kunzite-china-stock-abi.json.gz \
+              --require-compatibility \
+              --report-out "$DIST_DIR/umbrella-build-report.json"
+          else
+            python3 tools/verify_build_artifacts.py \
+              --mode full_mixed_build \
+              --dist-dir "$DIST_DIR" \
+              --report-out "$DIST_DIR/umbrella-build-report.json"
+          fi
 
       - name: Collect diagnostic logs on failure
         if: failure()
@@ -350,13 +380,14 @@ jobs:
           ls -la "$DIAG_DIR"
 
       - name: Upload kernel build artifacts
-        if: ${{ always() && (inputs.build_mode || 'full_build') == 'full_build' && steps.build_compile.outcome == 'success' }}
+        if: ${{ always() && env.BUILD_MODE != 'query_and_config_only' && steps.build_compile.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
-          name: umbrella-kunzite-${{ inputs.variant || 'perf' }}-${{ inputs.root_variant || 'ksu_next' }}-${{ github.sha }}
+          name: umbrella-kunzite-${{ inputs.build_mode || 'gki_boot_only' }}-${{ inputs.root_variant || 'ksu_next' }}-${{ github.sha }}
           path: |
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/Image
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/Image.lz4
+            ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/System.map
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/*.img
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/*.dtb
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/*.dtbo
@@ -379,5 +410,3 @@ jobs:
           path: ${{ runner.temp }}/umbrella-diagnostics/
           retention-days: 7
           if-no-files-found: ignore
-
-

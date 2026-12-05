@@ -73,8 +73,18 @@ def compare(baseline, exports):
                                      "ambiguous_export", "unversioned"))}
 
 
+def load_baseline_json(path: Path):
+    import gzip
+    raw = path.read_bytes()
+    if path.suffix == ".gz" or raw[:2] == b"\x1f\x8b":
+        text = gzip.decompress(raw).decode("utf-8")
+    else:
+        text = raw.decode("utf-8")
+    return json.loads(text)
+
+
 def audit(baseline_path, dist_dir, gki_only=False):
-    baseline = json.loads(Path(baseline_path).read_text(encoding="utf-8"))
+    baseline = load_baseline_json(Path(baseline_path))
     if gki_only:
         raw_exports = read_exports([Path(dist_dir) / "gki.Module.symvers"])
         exports = {
