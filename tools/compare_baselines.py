@@ -80,6 +80,16 @@ def compare_snapshots(before: dict[str, Any], after: dict[str, Any]) -> dict[str
     mb_b = before.get("microbench") or {}
     mb_a = after.get("microbench") or {}
     microbench_deltas: dict[str, dict[str, Any]] = {}
+    # Snapshots predating cold_read_fadvise measured warm (page-cache) reads; comparing them
+    # against cold reads yields false regressions. Missing field is treated as warm (False).
+    read_mode_b = bool(mb_b.get("cold_read_fadvise", False))
+    read_mode_a = bool(mb_a.get("cold_read_fadvise", False))
+    read_incomparable = read_mode_b != read_mode_a
+    if read_incomparable:
+        warnings.append(
+            f"Read methodology mismatch (cold_read_fadvise {read_mode_b} vs {read_mode_a}); "
+            "seq_read and rand4k comparisons are INCOMPARABLE, re-baseline with the same method"
+        )
     for metric in (
         "sha256_16mib_ms",
         "seq_write_fsync_16mib_ms",
@@ -93,6 +103,8 @@ def compare_snapshots(before: dict[str, Any], after: dict[str, Any]) -> dict[str
             pct = round(((va - vb) / vb) * 100.0, 2)
             # Lower latency/time is better
             verdict = "BETTER" if pct <= -3.0 else ("WORSE" if pct >= 3.0 else "NEUTRAL")
+            if read_incomparable and (metric.startswith("seq_read") or metric.startswith("rand4k")):
+                verdict = "INCOMPARABLE"
             microbench_deltas[metric] = {
                 "before": vb,
                 "after": va,
