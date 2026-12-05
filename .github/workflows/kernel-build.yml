@@ -138,11 +138,12 @@ jobs:
             --min-free-gb 24
           mkdir -p "$KLEAF_WS/umbrella_config"
           cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
-          # 6.6.144-Umbrella-Mystivara boot-only fragment
+          # 6.6.144-Umbrella-Mystivara boot-only fragment (F3 Iterasi 2)
           CONFIG_LOCALVERSION="-Umbrella-Mystivara"
           # CONFIG_MODULE_SIG_PROTECT is not set
           CONFIG_DEFAULT_BBR=y
           CONFIG_DEFAULT_TCP_CONG="bbr"
+          CONFIG_BLK_WBT_MQ=y
           EOF
           if [ "$ROOT_VARIANT" = "ksu_next" ]; then
             echo "CONFIG_KSU=y" >> "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment"
@@ -285,7 +286,7 @@ jobs:
           assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
           st = b.find(b"IKCFG_ST"); ed = b.find(b"IKCFG_ED", st)
           cfg = set(gzip.decompress(b[st+8:ed]).decode().splitlines())
-          required = ['CONFIG_LOCALVERSION="-Umbrella-Mystivara"', '# CONFIG_MODULE_SIG_PROTECT is not set', 'CONFIG_DEFAULT_BBR=y']
+          required = ['CONFIG_LOCALVERSION="-Umbrella-Mystivara"', '# CONFIG_MODULE_SIG_PROTECT is not set', 'CONFIG_DEFAULT_BBR=y', 'CONFIG_BLK_WBT_MQ=y']
           if root_variant == "ksu_next":
               required.append('CONFIG_KSU=y')
           for req in required:
