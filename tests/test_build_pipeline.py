@@ -362,6 +362,7 @@ class BuildPipelineTests(unittest.TestCase):
 
             baseline_gz = Path(tmp) / "stock-abi.json.gz"
             baseline_gz.write_bytes(gzip.compress(json.dumps({
+                "stock_vmlinux_symbols": ["kmi_sym_42"],
                 "modules": [{"module": "sample.ko", "imported_symbols": {"kmi_sym_42": "0x0000002a"}}]
             }).encode()))
 
@@ -397,6 +398,7 @@ class BuildPipelineTests(unittest.TestCase):
             (dist / "Image").write_bytes(make_arm64_img(35 * 1024 * 1024))
             (dist / "gki.config").unlink()
             baseline_gz.write_bytes(gzip.compress(json.dumps({
+                "stock_vmlinux_symbols": ["kmi_sym_42"],
                 "modules": [{"module": "sample.ko", "imported_symbols": {"kmi_sym_42": "0xdeadbeef"}}]
             }).encode()))
             bad_abi = subprocess.run(cmd, capture_output=True, text=True)

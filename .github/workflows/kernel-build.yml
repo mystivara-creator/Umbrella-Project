@@ -49,6 +49,7 @@ on:
       - 'tools/audit_stock_module_abi.py'
       - 'tools/gki_module_trust.py'
       - 'config/keys/**'
+      - 'config/kernel/umbrella-gki.fragment'
       - 'config/compatibility/kunzite-china-stock-abi.json.gz'
       - 'tests/test_build_pipeline.py'
       - 'tests/test_kernel_tree_import.py'
@@ -58,7 +59,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: umbrella-kernel-build-${{ github.ref }}-${{ inputs.root_variant || 'ksu_next' }}
+  group: umbrella-kernel-build-${{ github.ref }}-${{ inputs.build_mode || 'gki_boot_only' }}-${{ inputs.root_variant || 'ksu_next' }}-${{ inputs.lto_mode || 'none' }}
   cancel-in-progress: true
 
 jobs:
@@ -134,7 +135,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.BAZEL_DISK_CACHE }}
-          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-${{ hashFiles('config/sources/kernel-source.json', 'patches/**') }}
+          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-${{ env.KSU_NEXT_SHA }}-${{ hashFiles('config/sources/kernel-source.json', 'config/kernel/umbrella-gki.fragment', 'patches/**') }}
           restore-keys: |
             umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-
             umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-
@@ -157,19 +158,7 @@ jobs:
           fi
 
           mkdir -p "$KLEAF_WS/umbrella_config"
-          cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
-          # 6.6.144-Umbrella-Mystivara boot-only fragment (F3 Iterasi 3)
-          CONFIG_LOCALVERSION="-Umbrella-Mystivara"
-          # CONFIG_MODULE_SIG_PROTECT is not set
-          CONFIG_DEFAULT_BBR=y
-          CONFIG_DEFAULT_TCP_CONG="bbr"
-          CONFIG_NET_SCH_DEFAULT=y
-          CONFIG_DEFAULT_FQ=y
-          CONFIG_BLK_WBT_MQ=y
-          CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
-          CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y
-          # CONFIG_RCU_LAZY_DEFAULT_OFF is not set
-          EOF
+          cp -f config/kernel/umbrella-gki.fragment "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment"
 
           if [ "$ROOT_VARIANT" = "ksu_next" ]; then
             echo "CONFIG_KSU=y" >> "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment"
@@ -340,7 +329,9 @@ jobs:
               'CONFIG_DEFAULT_NET_SCH="fq"',
               'CONFIG_BLK_WBT_MQ=y',
               'CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y',
+              'CONFIG_RCU_NOCB_CPU=y',
               'CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y',
+              'CONFIG_RCU_LAZY=y',
               '# CONFIG_RCU_LAZY_DEFAULT_OFF is not set',
           ]
           if lto_mode == "thin":

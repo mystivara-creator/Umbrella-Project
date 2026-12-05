@@ -46,6 +46,16 @@ class CoreFlowContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_coreflow_contract.validate_contract_and_patch(bad, self.patch_text)
 
+    def test_rejects_undocumented_sysfs_key_schema_drift(self) -> None:
+        target = '+\t\t"ksu_builtin=%d\\n",'
+        self.assertIn(target, self.patch_text)
+        drifted = self.patch_text.replace(
+            target,
+            '+\t\t"ksu_builtin=%d\\n"\n+\t\t"rogue_undocumented_key=1\\n",',
+        )
+        with self.assertRaisesRegex(ValueError, "Schema drift"):
+            validate_coreflow_contract.validate_contract_and_patch(self.contract, drifted)
+
     def test_patch_applies_cleanly_and_idempotently_to_upstream_makefile_fixture(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "common"

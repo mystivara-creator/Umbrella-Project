@@ -86,6 +86,15 @@ def load_baseline_json(path: Path):
 def audit(baseline_path, dist_dir, gki_only=False):
     baseline = load_baseline_json(Path(baseline_path))
     if gki_only:
+        stock_vml_list = baseline.get("stock_vmlinux_symbols")
+        if not isinstance(stock_vml_list, list) or not stock_vml_list or not all(
+            isinstance(s, str) and s for s in stock_vml_list
+        ):
+            raise ValueError(
+                "Baseline for --gki-only must declare non-empty 'stock_vmlinux_symbols' "
+                "(filtering by new build exports would mask dropped vmlinux symbols)"
+            )
+        stock_vml_set = set(stock_vml_list)
         raw_exports = read_exports([Path(dist_dir) / "gki.Module.symvers"])
         exports = {
             sym: {(p, c) for p, c in provs if p == "vmlinux"}
@@ -94,10 +103,11 @@ def audit(baseline_path, dist_dir, gki_only=False):
         }
         filtered_modules = []
         for mod, imports, vermagic in normalize_modules(baseline):
-            vml_imports = {s: c for s, c in imports.items() if s in exports}
+            vml_imports = {s: c for s, c in imports.items() if s in stock_vml_set}
             filtered_modules.append({"module": mod, "vermagic": vermagic, "imported_symbols": vml_imports})
         result = compare({"modules": filtered_modules}, exports)
         result["mode"] = "gki_vmlinux_only"
+        result["stock_vmlinux_symbol_count"] = len(stock_vml_set)
         export_files = ("gki.Module.symvers",)
     else:
         exports = read_exports([Path(dist_dir) / "gki.Module.symvers",

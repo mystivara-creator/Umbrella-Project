@@ -135,6 +135,7 @@ class StockModuleAbiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             (base / "baseline.json").write_text(json.dumps({
+                "stock_vmlinux_symbols": ["module_layout"],
                 "modules": [{
                     "module": "audio_pkt_dlkm.ko",
                     "imported_symbols": {
@@ -152,11 +153,41 @@ class StockModuleAbiTests(unittest.TestCase):
             self.assertEqual(report["counts"]["matched"], 1)
             self.assertEqual(report["counts"]["missing_export"], 0)
 
+    def test_gki_only_mode_fails_on_dropped_vmlinux_export_and_missing_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            # Dropping a stock vmlinux export MUST fail with missing_export (no false-pass)
+            (base / "baseline.json").write_text(json.dumps({
+                "stock_vmlinux_symbols": ["module_layout", "printk"],
+                "modules": [{
+                    "module": "sample.ko",
+                    "imported_symbols": {
+                        "module_layout": "0x12345678",
+                        "printk": "0x92997ed8",
+                    },
+                }]
+            }))
+            (base / "gki.Module.symvers").write_text(
+                "0x12345678\tmodule_layout\tvmlinux\tEXPORT_SYMBOL\n"
+            )
+            report = audit(base / "baseline.json", base, gki_only=True)
+            self.assertFalse(report["compatible"])
+            self.assertEqual(report["counts"]["matched"], 1)
+            self.assertEqual(report["counts"]["missing_export"], 1)
+
+            # Baseline lacking stock_vmlinux_symbols MUST fail closed
+            (base / "legacy.json").write_text(json.dumps({
+                "modules": [{"module": "sample.ko", "imported_symbols": {"module_layout": "0x12345678"}}]
+            }))
+            with self.assertRaisesRegex(ValueError, "stock_vmlinux_symbols"):
+                audit(base / "legacy.json", base, gki_only=True)
+
     def test_gzipped_baseline_supported(self):
         import gzip
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             payload = json.dumps({
+                "stock_vmlinux_symbols": ["module_layout"],
                 "modules": [{"module": "sample.ko", "imported_symbols": {"module_layout": "0x12345678"}}]
             }).encode("utf-8")
             gz_path = base / "baseline.json.gz"

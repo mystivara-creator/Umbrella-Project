@@ -32,6 +32,11 @@
       "description": "Umbrella-CoreFlow read-only capability contract version"
     },
     {
+      "key": "kernel_provider",
+      "expected_value": "umbrella",
+      "description": "Identifies Umbrella Project as the active GKI kernel provider"
+    },
+    {
       "key": "kmi_safe",
       "expected_value": "1",
       "description": "Built without altering GKI KMI struct layouts or exported symbol CRCs"
@@ -67,6 +72,11 @@
       "description": "BBR TCP congestion control available in kernel"
     },
     {
+      "key": "qdisc_fq_default",
+      "kconfig": "CONFIG_DEFAULT_FQ",
+      "description": "Fair Queueing packet pacing configured as default qdisc for BBR"
+    },
+    {
       "key": "ufs_hcd",
       "kconfig": "CONFIG_SCSI_UFSHCD",
       "description": "UFS host controller driver support"
@@ -77,19 +87,29 @@
       "description": "ZRAM writeback and multi-compression support"
     },
     {
-      "key": "bypass_charging_gki",
-      "expected_value": "0",
-      "description": "GKI core never fakes vendor PMIC bypass support; discover vendor node at runtime"
+      "key": "wbt_mq",
+      "kconfig": "CONFIG_BLK_WBT_MQ",
+      "description": "blk-mq writeback throttling enabled for storage latency control"
     },
     {
-      "key": "frame_p99_native_gki",
-      "expected_value": "0",
-      "description": "Display CRTC lives in vendor msm_drm module, not GKI core"
+      "key": "wq_power_efficient",
+      "kconfig": "CONFIG_WQ_POWER_EFFICIENT_DEFAULT",
+      "description": "Power-efficient unbound workqueue placement enabled by default"
     },
     {
-      "key": "memory_bus_devfreq_gki",
-      "expected_value": "0",
-      "description": "DDR/LLCC bus scaling lives in vendor qcom bus_dcvs, not GKI core"
+      "key": "rcu_lazy",
+      "kconfig": "CONFIG_RCU_LAZY",
+      "description": "RCU lazy callback batching enabled by default at boot"
+    },
+    {
+      "key": "lto_thin",
+      "kconfig": "CONFIG_LTO_CLANG_THIN",
+      "description": "Clang ThinLTO build indicator (0 when lto=none for <36 MiB ABL limit)"
+    },
+    {
+      "key": "ksu_builtin",
+      "kconfig": "CONFIG_KSU",
+      "description": "Indicates built-in KernelSU-Next integration (1=ksu_next, 0=vanilla)"
     }
   ],
   "vendor_runtime_discovery": [

@@ -85,12 +85,26 @@ def validate_contract_and_patch(contract: dict, patch_text: str) -> None:
         if token in added_blob:
             raise ValueError(f"KMI/read-only safety violation: patch contains {token}")
 
+    contract_keys: set[str] = set()
     for cap in gki_caps:
         key = cap.get("key")
         if not isinstance(key, str) or not key:
             raise ValueError("Capability entry missing key")
-        if f"{key}=" not in added_blob:
-            raise ValueError(f"Capability key '{key}' declared in contract is missing from sysfs patch")
+        if key in contract_keys:
+            raise ValueError(f"Duplicate capability key '{key}' in contract")
+        contract_keys.add(key)
+
+    emitted_keys = set(re.findall(r'"([a-z0-9_]+)=[^"\n]*\\n"', added_blob))
+    missing_in_patch = sorted(contract_keys - emitted_keys)
+    if missing_in_patch:
+        raise ValueError(
+            f"Capability key(s) declared in contract missing from sysfs patch: {', '.join(missing_in_patch)}"
+        )
+    undocumented_in_contract = sorted(emitted_keys - contract_keys)
+    if undocumented_in_contract:
+        raise ValueError(
+            f"Schema drift: sysfs patch emits key(s) not declared in contract: {', '.join(undocumented_in_contract)}"
+        )
 
 
 def main() -> None:

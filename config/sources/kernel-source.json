@@ -75,7 +75,7 @@
     "expected_sha256": "b4bdfa788a4f501ff39d3ed8a6729d728aa4cea8e9fb651ab816383eb8e805e1",
     "tracked_in_git": false
   },
-  "notes": "Qualcomm Kleaf mixed build: //common:kernel_aarch64 provides GKI 6.6.118-android15-8 core Image/boot.img matching stock HyperOS 4 China (OS4.0.2.0.XPQCNXM) gc4127a25dcf3; //msm-kernel:kunzite_perf builds Qualcomm/Xiaomi vendor modules and kunzite DTBs/DTBO against frozen android15-8 KMI. Verified on-device via fastboot boot (Milestone F1).",
+  "notes": "GKI boot-only architecture for kunzite (HyperOS 4 China OS4.0.2.0.XPQCNXM): //common:kernel_aarch64 provides 6.6.144-Umbrella-Mystivara (AOSP android15-6.6 LTS @ 79b0613b1469) verified against 13,828/13,828 stock vmlinux symbols and <36 MiB Qualcomm ABL limit; //msm-kernel:kunzite_perf remains available for full_mixed_build reference.",
   "gki_module_trust": {
     "certificate_path": "config/keys/kunzite-stock-module-signing.pem",
     "kernel_certificate_path": "certs/umbrella-kunzite-stock.pem",

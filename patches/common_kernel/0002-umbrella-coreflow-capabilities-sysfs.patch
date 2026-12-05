@@ -10,7 +10,7 @@ diff --git a/drivers/misc/umbrella_coreflow.c b/drivers/misc/umbrella_coreflow.c
 new file mode 100644
 --- /dev/null
 +++ b/drivers/misc/umbrella_coreflow.c
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,100 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Umbrella Project read-only capability telemetry for optional CoreFlow
@@ -60,10 +60,7 @@ new file mode 100644
 +		"wq_power_efficient=%d\n"
 +		"rcu_lazy=%d\n"
 +		"lto_thin=%d\n"
-+		"ksu_builtin=%d\n"
-+		"bypass_charging_gki=0\n"
-+		"frame_p99_native_gki=0\n"
-+		"memory_bus_devfreq_gki=0\n",
++		"ksu_builtin=%d\n",
 +		UMBRELLA_COREFLOW_SCHEMA_VERSION,
 +		IS_ENABLED(CONFIG_UCLAMP_TASK),
 +		IS_ENABLED(CONFIG_UCLAMP_TASK_GROUP),
