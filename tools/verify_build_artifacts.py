@@ -236,21 +236,18 @@ def verify_gki_boot_only(
             if actual != expected:
                 errors.append(f"Critical GKI Kconfig mismatch: {key}={actual} (expected {expected})")
         sig_protect = gki_cfg.get("CONFIG_MODULE_SIG_PROTECT", "n")
-        gki_config_report["CONFIG_MODULE_SIG_PROTECT"] = {"expected": "y", "actual": sig_protect}
-        if sig_protect != "y":
+        gki_config_report["CONFIG_MODULE_SIG_PROTECT"] = {"expected": "n", "actual": sig_protect}
+        if sig_protect != "n":
             errors.append(
-                f"Boot-only GKI requires CONFIG_MODULE_SIG_PROTECT=y with embedded stock certificate, got {sig_protect}"
+                f"Boot-only GKI requires CONFIG_MODULE_SIG_PROTECT=n for stock /system_dlkm + /vendor_dlkm compatibility, got {sig_protect}"
             )
     else:
         errors.append("GKI .config / IKCONFIG unavailable")
 
-    module_trust_report: dict[str, object] = {}
-    if manifest.get("gki_module_trust") and image_path.is_file():
-        from gki_module_trust import inspect_image as inspect_gki_module_trust
-        try:
-            module_trust_report = inspect_gki_module_trust(image_path, manifest["gki_module_trust"])
-        except ValueError as exc:
-            errors.append(f"GKI module trust verification failed: {exc}")
+    module_trust_report: dict[str, object] = {
+        "mode": "gki_boot_only",
+        "module_sig_protect_disabled_for_stock_dlkm": True,
+    }
 
     symvers_report: dict[str, object] = {}
     if not gki_symvers_path.is_file():
@@ -327,7 +324,7 @@ def verify_gki_boot_only(
             f"hdr_image_size={arm64_header['hdr_image_size_mib']} MiB "
             f"(< {max_abl_mib} MiB ABL limit: {arm64_header['under_abl_limit']})"
         )
-    if module_trust_report:
+    if module_trust_report.get("qualified_stock_certificate_present"):
         print(
             f"Module Trust   : qualified_stock_certificate_present={module_trust_report['qualified_stock_certificate_present']} "
             f"(cert_sha256={module_trust_report['certificate_sha256'][:12]}...)"

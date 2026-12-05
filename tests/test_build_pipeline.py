@@ -341,16 +341,12 @@ class BuildPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp) / "dist"
             dist.mkdir()
-            trust = self.manifest["gki_module_trust"]
-            public_cert = certificate_der(ROOT / trust["certificate_path"])
             gki_cfg = "\n".join([
                 "CONFIG_MODULES=y",
                 "CONFIG_MODVERSIONS=y",
                 "CONFIG_MODULE_SIG=y",
                 "CONFIG_MODULE_SIG_ALL=y",
-                "CONFIG_MODULE_SIG_PROTECT=y",
-                "CONFIG_SYSTEM_TRUSTED_KEYRING=y",
-                "CONFIG_SYSTEM_TRUSTED_KEYS=" + json.dumps(trust["kernel_certificate_path"]),
+                "# CONFIG_MODULE_SIG_PROTECT is not set",
                 "CONFIG_CFI_CLANG=y",
                 "CONFIG_SHADOW_CALL_STACK=y",
                 "CONFIG_TRIM_UNUSED_KSYMS=y",
@@ -360,13 +356,12 @@ class BuildPipelineTests(unittest.TestCase):
                 "CONFIG_ARCH_HAS_RESET_CONTROLLER=y",
             ]) + "\n"
 
-            def make_arm64_img(hdr_image_size: int, include_cert: bool = True) -> bytes:
+            def make_arm64_img(hdr_image_size: int, cfg_text: str = gki_cfg) -> bytes:
                 hdr = bytearray(64)
                 hdr[0:2] = b"MZ"
                 struct.pack_into("<QQQ", hdr, 8, 0, hdr_image_size, 0xA)
                 hdr[0x38:0x3C] = b"ARMd"
-                cert_blob = public_cert if include_cert else b""
-                return bytes(hdr) + cert_blob + b"IKCFG_ST" + gzip.compress(gki_cfg.encode()) + b"IKCFG_ED"
+                return bytes(hdr) + b"IKCFG_ST" + gzip.compress(cfg_text.encode()) + b"IKCFG_ED"
 
             sym_lines = [f"0x{i:08x}\tkmi_sym_{i}\tvmlinux\tEXPORT_SYMBOL_GPL" for i in range(2100)]
             (dist / "gki.Module.symvers").write_text("\n".join(sym_lines) + "\n", encoding="utf-8")
@@ -378,7 +373,7 @@ class BuildPipelineTests(unittest.TestCase):
             }).encode()))
 
             report_file = Path(tmp) / "report.json"
-            # 1) Valid <36 MiB image + embedded stock cert + matching stock ABI -> PASS
+            # 1) Valid <36 MiB image + SIG_PROTECT=n + matching stock ABI -> PASS
             (dist / "Image").write_bytes(make_arm64_img(35 * 1024 * 1024))
             cmd = [
                 sys.executable, str(ROOT / "tools/verify_build_artifacts.py"),
@@ -394,16 +389,16 @@ class BuildPipelineTests(unittest.TestCase):
             self.assertTrue(rep["build_verification_passed"])
             self.assertTrue(rep["compatibility_verified"])
             self.assertTrue(rep["arm64_image"]["under_abl_limit"])
-            self.assertTrue(rep["gki_module_trust"]["qualified_stock_certificate_present"])
             self.assertTrue(rep["stock_gki_abi"]["compatible"])
 
-            # 2) Missing embedded stock signing certificate -> FAIL
-            (dist / "Image").write_bytes(make_arm64_img(35 * 1024 * 1024, include_cert=False))
+            # 2) Missing PAGE_IDLE_FLAG (hidden enum pageflags ABI shift) -> FAIL
+            bad_pf_cfg = gki_cfg.replace("CONFIG_PAGE_IDLE_FLAG=y", "# CONFIG_PAGE_IDLE_FLAG is not set")
+            (dist / "Image").write_bytes(make_arm64_img(35 * 1024 * 1024, cfg_text=bad_pf_cfg))
             (dist / "gki.config").unlink()
-            no_cert = subprocess.run(cmd, capture_output=True, text=True)
-            self.assertEqual(no_cert.returncode, 1)
-            rep_nc = json.loads(report_file.read_text(encoding="utf-8"))
-            self.assertTrue(any("GKI module trust verification failed" in e for e in rep_nc["errors"]))
+            bad_pf = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(bad_pf.returncode, 1)
+            rep_pf = json.loads(report_file.read_text(encoding="utf-8"))
+            self.assertTrue(any("CONFIG_PAGE_IDLE_FLAG" in e for e in rep_pf["errors"]))
 
             # 3) Oversized >=36 MiB image -> FAIL (Qualcomm ABL limit guard)
             (dist / "Image").write_bytes(make_arm64_img(37 * 1024 * 1024))

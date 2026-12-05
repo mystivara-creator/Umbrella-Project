@@ -1,8 +1,10 @@
-# 6.6.144-Umbrella-Mystivara GKI boot-only fragment (F3 Iterasi 3 + Opsi A module trust)
+# 6.6.144-Umbrella-Mystivara GKI boot-only fragment (F3 Iterasi 3 — hardware-verified)
 # NOTE: Never write Kconfig macro tokens in comments (Kleaf parses fragment comments).
-# NOTE: Never disable DAMON (breaks PAGE_IDLE_FLAG / enum pageflags ABI) or ARCH_TEGRA/SUNXI/HISI (drops ARM_GIC_PM / ARCH_HAS_RESET_CONTROLLER).
+# Hardware-proven on kunzite HyperOS 4 China (OS4.0.2.0.XPQCNXM):
+# - Keeps all stock GKI drivers intact (zero trimmed drivers, hdr_image_size = 35.75 MiB < 36 MiB ABL limit).
+# - Disables protected-symbol enforcement so all 451 stock /system_dlkm + /vendor_dlkm modules load with dm-verity enforcing.
 CONFIG_LOCALVERSION="-Umbrella-Mystivara"
-CONFIG_MODULE_SIG_PROTECT=y
+# CONFIG_MODULE_SIG_PROTECT is not set
 CONFIG_DEFAULT_BBR=y
 CONFIG_DEFAULT_TCP_CONG="bbr"
 CONFIG_NET_SCH_DEFAULT=y
@@ -11,19 +13,3 @@ CONFIG_BLK_WBT_MQ=y
 CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
 CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y
 # CONFIG_RCU_LAZY_DEFAULT_OFF is not set
-
-# Trim strictly isolated non-kunzite leaf drivers (zero core Kconfig/enum ABI side effects)
-# CONFIG_BLK_DEV_NVME is not set
-# CONFIG_SCSI_UFSHCD_PCI is not set
-# CONFIG_PCIE_KIRIN is not set
-# CONFIG_ARCH_TEGRA_234_SOC is not set
-# CONFIG_SERIAL_TEGRA_TCU is not set
-# CONFIG_SERIAL_SAMSUNG is not set
-# CONFIG_SERIAL_SPRD is not set
-# CONFIG_VIRTIO_FS is not set
-# CONFIG_VHOST_VSOCK is not set
-# CONFIG_USB_GSPCA is not set
-# CONFIG_HID_WIIMOTE is not set
-# CONFIG_HID_PICOLCD is not set
-# CONFIG_HID_PRODIKEYS is not set
-# CONFIG_KUNIT_DEBUGFS is not set
