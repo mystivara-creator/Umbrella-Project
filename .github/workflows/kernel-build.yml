@@ -326,8 +326,16 @@ jobs:
           # Size diagnostics only: real per-symbol sizes from vmlinux (nm -S), not the whole ELF.
           # Never fails the build; analysis artifact is optional.
           VMLINUX_SRC="$GKI_BAZEL_BIN/common/kernel_aarch64/vmlinux"
-          if [ -f "$VMLINUX_SRC" ] && command -v nm >/dev/null 2>&1; then
-            nm -S --size-sort -t d "$VMLINUX_SRC" 2>/dev/null | gzip -9 > "$DIST_DIR/vmlinux.symsize.txt.gz" \
+          # Prefer the pinned LLVM nm (reads AArch64 ELF64 reliably); fall back to any clang prebuilt, then host nm.
+          NM_BIN=""
+          for cand in "$KLEAF_WS/prebuilts/clang/host/linux-x86/clang-r510928/bin/llvm-nm" \
+                      "$KLEAF_WS"/prebuilts/clang/host/linux-x86/clang-r*/bin/llvm-nm \
+                      "$(command -v llvm-nm || true)" "$(command -v nm || true)"; do
+            if [ -n "$cand" ] && [ -x "$cand" ]; then NM_BIN="$cand"; break; fi
+          done
+          if [ -f "$VMLINUX_SRC" ] && [ -n "$NM_BIN" ]; then
+            echo "Using $NM_BIN for vmlinux size report"
+            "$NM_BIN" -S --size-sort -t d "$VMLINUX_SRC" 2>/dev/null | gzip -9 > "$DIST_DIR/vmlinux.symsize.txt.gz" \
               || echo "::warning::nm size report failed; continuing"
           else
             echo "::warning::vmlinux or nm unavailable; skipping vmlinux.symsize.txt.gz"
