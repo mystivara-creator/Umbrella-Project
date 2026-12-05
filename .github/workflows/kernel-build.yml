@@ -240,19 +240,22 @@ jobs:
           mkdir -p "$DIST_DIR"
           NJOBS="$(nproc)"
 
-          COMMON_FLAGS=(
+          GKI_FLAGS=(
             --config=stamp
             --extra_git_project=common
             --nokmi_symbol_list_strict_mode
             --disk_cache="$BAZEL_DISK_CACHE"
             --jobs="$NJOBS"
             --verbose_failures
-            --define=FACTORY_BUILD=None
-            --user_kmi_symbol_lists=//msm-kernel:android/abi_gki_aarch64_qcom
             --ignore_missing_projects
             --incompatible_sandbox_hermetic_tmp=false
             --nozstd_dwarf_compression
             --allow_undeclared_modules
+          )
+          VENDOR_FLAGS=(
+            "${GKI_FLAGS[@]}"
+            --define=FACTORY_BUILD=None
+            --user_kmi_symbol_lists=//msm-kernel:android/abi_gki_aarch64_qcom
             --//msm-kernel:skip_abl=true
             --//msm-kernel:skip_abi=true
           )
@@ -260,15 +263,18 @@ jobs:
           GKI_TARGETS=(//common:kernel_aarch64)
           if [ "$BUILD_MODE" = "full_mixed_build" ]; then
             GKI_TARGETS+=(//common:kernel_aarch64_images)
+            STAGE1_FLAGS=("${VENDOR_FLAGS[@]}")
+          else
+            STAGE1_FLAGS=("${GKI_FLAGS[@]}")
           fi
 
           echo "=== Stage 1: Building core GKI (${GKI_TARGETS[*]}) with --jobs=${NJOBS} ==="
           tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
-            "${COMMON_FLAGS[@]}" \
+            "${STAGE1_FLAGS[@]}" \
             --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment \
             "${GKI_TARGETS[@]}"
 
-          GKI_BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment bazel-bin)"
+          GKI_BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${STAGE1_FLAGS[@]}" --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment bazel-bin)"
           cp -Lf "$GKI_BAZEL_BIN/common/kernel_aarch64/Image" "$DIST_DIR/"
           for opt_file in Image.lz4 System.map; do
             if [ -f "$GKI_BAZEL_BIN/common/kernel_aarch64/$opt_file" ]; then
@@ -321,11 +327,11 @@ jobs:
 
             echo "=== Stage 2: Building vendor //msm-kernel:kunzite_${TARGET_VARIANT} + _images ==="
             tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
-              "${COMMON_FLAGS[@]}" \
+              "${VENDOR_FLAGS[@]}" \
               "//msm-kernel:kunzite_${TARGET_VARIANT}" \
               "//msm-kernel:kunzite_${TARGET_VARIANT}_images"
 
-            BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${COMMON_FLAGS[@]}" bazel-bin)"
+            BAZEL_BIN="$(tools/bazel --output_user_root="$BAZEL_OUT_ROOT" info "${VENDOR_FLAGS[@]}" bazel-bin)"
             VENDOR_OUT="$BAZEL_BIN/msm-kernel/kunzite_${TARGET_VARIANT}"
             for filename in .config Module.symvers; do
               if [ -f "$VENDOR_OUT/$filename" ]; then
