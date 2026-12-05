@@ -134,6 +134,82 @@ def collect_runtime_tunables() -> dict[str, str | None]:
         "wq_power_efficient": read_text(Path("/sys/module/workqueue/parameters/power_efficient")),
         "rcu_lazy_enabled": read_text(Path("/sys/module/rcutree/parameters/enable_rcu_lazy")),
         "sda_wbt_lat_usec": read_text(Path("/sys/block/sda/queue/wbt_lat_usec")),
+        "lru_gen_enabled": read_text(Path("/sys/kernel/mm/lru_gen/enabled")),
+        "swappiness": read_text(Path("/proc/sys/vm/swappiness")),
+    }
+
+
+def collect_vmstat(vmstat_path: Path = Path("/proc/vmstat")) -> dict[str, int]:
+    """Capture MGLRU, ZRAM/swap, and direct-reclaim efficiency counters."""
+    wanted = (
+        "pswpin",
+        "pswpout",
+        "pgscan_kswapd",
+        "pgscan_direct",
+        "pgsteal_kswapd",
+        "pgsteal_direct",
+        "allocstall_normal",
+        "allocstall_movable",
+        "pageoutrun",
+        "compact_stall",
+    )
+    out: dict[str, int] = {}
+    raw = read_text(vmstat_path) or ""
+    for line in raw.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] in wanted:
+            try:
+                out[parts[0]] = int(parts[1])
+            except ValueError:
+                pass
+    return out
+
+
+def collect_sched_efficiency(
+    stat_path: Path = Path("/proc/stat"),
+    softirqs_path: Path = Path("/proc/softirqs"),
+) -> dict[str, object]:
+    """Capture context switches, interrupts, and per-type softirq totals (RCU/SCHED/TIMER/NET_RX/BLOCK)."""
+    stat_counters: dict[str, int] = {}
+    raw_stat = read_text(stat_path) or ""
+    for line in raw_stat.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] in ("ctxt", "intr", "processes"):
+            try:
+                stat_counters[parts[0]] = int(parts[1])
+            except ValueError:
+                pass
+
+    softirqs: dict[str, int] = {}
+    wanted_irqs = {"RCU", "SCHED", "TIMER", "NET_RX", "NET_TX", "BLOCK", "HRTIMER"}
+    raw_sirq = read_text(softirqs_path) or ""
+    for line in raw_sirq.splitlines():
+        if ":" not in line:
+            continue
+        label, rest = line.split(":", 1)
+        name = label.strip()
+        if name in wanted_irqs:
+            total = 0
+            for tok in rest.split():
+                if tok.isdigit():
+                    total += int(tok)
+            softirqs[name] = total
+
+    return {"stat": stat_counters, "softirqs": softirqs}
+
+
+def collect_power_supply() -> dict[str, str | None]:
+    """Capture read-only battery and Qualcomm charger telemetry when exposed."""
+    bat = Path("/sys/class/power_supply/battery")
+    qcom = Path("/sys/class/qcom-battery")
+    return {
+        "battery_status": read_text(bat / "status"),
+        "battery_capacity_pct": read_text(bat / "capacity"),
+        "battery_current_now_ua": read_text(bat / "current_now"),
+        "battery_voltage_now_uv": read_text(bat / "voltage_now"),
+        "battery_temp_decidegc": read_text(bat / "temp"),
+        "qcom_input_suspend": read_text(qcom / "input_suspend"),
+        "qcom_charge_control_en": read_text(qcom / "charge_control_en"),
     }
 
 
@@ -171,8 +247,15 @@ def _kernel_uname() -> dict[str, str]:
     }
 
 
-def run_microbench(iterations: int = 3) -> dict:
-    # Deterministic SHA-256 CPU throughput + cold-read UFS storage micro-benchmark (16 MiB)
+def _percentile(sorted_vals: list[float], pct: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    idx = min(len(sorted_vals) - 1, max(0, int((pct / 100.0) * (len(sorted_vals) - 1) + 0.5)))
+    return round(sorted_vals[idx], 3)
+
+
+def run_microbench(iterations: int = 3, rand4k_ops: int = 128) -> dict:
+    # Deterministic SHA-256 CPU throughput + cold-read UFS storage + random 4K tail latency
     payload = b"UmbrellaKernelF2" * (1024 * 1024)
     cpu_samples: list[float] = []
     write_samples: list[float] = []
@@ -209,6 +292,24 @@ def run_microbench(iterations: int = 3) -> dict:
                 _ = f.read()
             read_samples.append(round((time.perf_counter() - t2) * 1000.0, 2))
 
+        # Deterministic pseudo-random 4K read latency (p50/p95/p99) over the 16 MiB file
+        rand_lat_ms: list[float] = []
+        total_pages = len(payload) // 4096
+        if rand4k_ops > 0 and fpath.is_file():
+            with open(fpath, "rb") as f:
+                if fadvise_used:
+                    try:
+                        os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+                    except OSError:
+                        pass
+                fd = f.fileno()
+                for i in range(rand4k_ops):
+                    page_idx = ((i * 1103515245 + 12345) >> 4) % total_pages
+                    t_r = time.perf_counter()
+                    _ = os.pread(fd, 4096, page_idx * 4096)
+                    rand_lat_ms.append((time.perf_counter() - t_r) * 1000.0)
+        rand_lat_ms.sort()
+
     return {
         "iterations": max(1, iterations),
         "cold_read_fadvise": fadvise_used,
@@ -219,6 +320,10 @@ def run_microbench(iterations: int = 3) -> dict:
         "seq_write_samples_ms": write_samples,
         "seq_read_16mib_ms": round(statistics.median(read_samples), 2),
         "seq_read_samples_ms": read_samples,
+        "rand4k_read_ops": len(rand_lat_ms),
+        "rand4k_read_p50_ms": _percentile(rand_lat_ms, 50),
+        "rand4k_read_p95_ms": _percentile(rand_lat_ms, 95),
+        "rand4k_read_p99_ms": _percentile(rand_lat_ms, 99),
     }
 
 
@@ -232,7 +337,7 @@ def collect_snapshot(label: str, iterations: int = 3) -> dict:
     cpufreq = collect_cpufreq()
     thermals = collect_thermals()
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "label": label,
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "uname": _kernel_uname(),
@@ -243,6 +348,9 @@ def collect_snapshot(label: str, iterations: int = 3) -> dict:
         "thermal_guard": compute_thermal_guard(cpufreq, thermals),
         "cpufreq": cpufreq,
         "meminfo": collect_meminfo(),
+        "vmstat": collect_vmstat(),
+        "sched_efficiency": collect_sched_efficiency(),
+        "power_supply": collect_power_supply(),
         "zram0_mm_stat": read_text(Path("/sys/block/zram0/mm_stat")),
         "psi": collect_psi(),
         "block_queues": collect_block_queues(),
@@ -269,7 +377,8 @@ def main() -> int:
         f"  modules:  {snap['loaded_modules']}\n"
         f"  thermal:  max_cpu={tg['cpu_max_temp_c']} C | big_cap={tg['big_cluster_max_khz']} kHz | throttled={tg['likely_throttled']}\n"
         f"  cpu16m:   {mb['sha256_16mib_ms']} ms (median of {mb['iterations']}) | "
-        f"write16m: {mb['seq_write_fsync_16mib_ms']} ms | read16m: {mb['seq_read_16mib_ms']} ms (fadvise={mb['cold_read_fadvise']})"
+        f"write16m: {mb['seq_write_fsync_16mib_ms']} ms | read16m: {mb['seq_read_16mib_ms']} ms (fadvise={mb['cold_read_fadvise']})\n"
+        f"  rand4k:   p50={mb['rand4k_read_p50_ms']} ms | p95={mb['rand4k_read_p95_ms']} ms | p99={mb['rand4k_read_p99_ms']} ms"
     )
     return 0
 
