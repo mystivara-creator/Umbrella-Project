@@ -6,16 +6,20 @@ Proyek ini aku bangun di bawah **Mystivara** sebagai kernel berbasis GKI (`andro
 
 ## Status Saat Ini
 
-- **Target aktif terverifikasi (Milestone F1 & F2 selesai):**
+- **Target aktif terverifikasi di hardware (Milestone F1–F3 & F4 v1):**
   - **Device:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`)
   - **ROM:** HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`)
-  - **Kernel:** `6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k` (GKI `boot.img` v4, Kleaf mixed-build workspace)
+  - **Kernel aktif:** **`6.6.144-Umbrella-Mystivara`** (`(Umbrella@Mystivara)`, AOSP `android15-6.6` LTS @ `79b0613b1469`, GKI `boot.img` v4)
+  - **Varian build di CI (`root_variant`):**
+    - **`ksu_next`** (default): **KernelSU-Next `v3.4.2` BUILT-IN (GKI2)**, Hook mode `Tracepoint`
+    - **`vanilla`**: murni tanpa root built-in
   - **Bukti verifikasi hardware:**
     - Audit ABI GKI (`--gki-only`) terhadap 268 modul `/vendor_dlkm` stok: **13.828 / 13.828 symbol `vmlinux` cocok (100%, 0 mismatch)**.
-    - Berhasil boot langsung di perangkat asli via `fastboot boot` dengan **451–452 modul termuat bersih** (5G, Wi-Fi, Bluetooth, kamera, touchscreen, charging, thermal, dan 96 modul `system_dlkm` aktif).
-    - Baseline performa & telemetri F2 sudah direkam di [kunzite-china-f1-baseline.json](docs/baselines/kunzite-china-f1-baseline.json).
+    - Ukuran RAM kernel terjaga di bawah batas Qualcomm ABL (`hdr_image_size = 35,75 MiB < 36 MiB`), `dm-verity` tetap `enforcing` (tanpa menyentuh `system_dlkm` atau `vbmeta`).
+    - Berhasil boot langsung di perangkat asli dengan **451 modul termuat bersih** (5G, Wi-Fi, Bluetooth, kamera, touchscreen, charging, thermal, dan 96 modul `system_dlkm` aktif), **TCP default `bbr`**, serta **`/sys/kernel/umbrella/{version,capabilities}`** aktif untuk CoreFlow Engine.
+    - Baseline performa & telemetri F2 direkam di [kunzite-china-f1-baseline.json](docs/baselines/kunzite-china-f1-baseline.json).
 - **Region lain (`MIXM`, `IDXM`, dll.):** masih `reference_only` / `planned` sampai diuji langsung di hardware (mengikuti kebijakan fail-closed di [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
-- **Tahap berikutnya:** **Milestone F3** (identitas resmi `(Umbrella@Mystivara)` + optimasi kernel KMI-safe satu per satu dengan perbandingan benchmark terhadap baseline F2) dan **F4** (integrasi opsional CoreFlow).
+- **Tahap berikutnya:** iterasi optimasi terukur F3 lanjutan (termasuk backport selektif KMI-safe dari Linux 6.12) dengan perbandingan benchmark langsung terhadap baseline F2.
 
 ## Cara Kerja & Struktur Repositori
 
