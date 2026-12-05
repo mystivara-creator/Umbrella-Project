@@ -13,3 +13,5 @@ CONFIG_DEFAULT_FQ=y
 CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
 CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y
 # CONFIG_RCU_LAZY_DEFAULT_OFF is not set
+# Omit non-function data symbols from kallsyms (keeps function backtraces, 0 driver/KMI impact)
+# CONFIG_KALLSYMS_ALL is not set
