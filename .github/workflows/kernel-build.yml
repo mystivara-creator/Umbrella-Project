@@ -29,13 +29,13 @@ on:
           - ksu_next
           - vanilla
       lto_mode:
-        description: "Clang LTO optimization mode for GKI kernel"
+        description: "Clang LTO mode for GKI kernel (none keeps hdr_image_size < 36 MiB Qualcomm ABL limit)"
         required: true
-        default: "thin"
+        default: "none"
         type: choice
         options:
-          - thin
           - none
+          - thin
   push:
     branches:
       - main
@@ -63,7 +63,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build kunzite ARM64 (${{ inputs.build_mode || 'gki_boot_only' }} / ${{ inputs.root_variant || 'ksu_next' }} / lto=${{ inputs.lto_mode || 'thin' }})
+    name: Build kunzite ARM64 (${{ inputs.build_mode || 'gki_boot_only' }} / ${{ inputs.root_variant || 'ksu_next' }} / lto=${{ inputs.lto_mode || 'none' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
 
@@ -74,7 +74,7 @@ jobs:
       TARGET_VARIANT: ${{ inputs.variant || 'perf' }}
       ROOT_VARIANT: ${{ inputs.root_variant || 'ksu_next' }}
       BUILD_MODE: ${{ inputs.build_mode || 'gki_boot_only' }}
-      LTO_MODE: ${{ inputs.lto_mode || 'thin' }}
+      LTO_MODE: ${{ inputs.lto_mode || 'none' }}
       KSU_NEXT_TAG: "v3.4.2"
       KSU_NEXT_SHA: "4c706b5938665866ebe16944a481a7b91e3396af"
       KSU_NEXT_VERSION: "33355"
