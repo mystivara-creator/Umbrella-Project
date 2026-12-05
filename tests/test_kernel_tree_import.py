@@ -48,12 +48,7 @@ def create_synthetic_upstream_kernel_repo(path: Path, sublevel: int = 118, inclu
     (path / "Kbuild").write_text("# Kbuild root\n", encoding="utf-8")
     (path / "BUILD.bazel").write_text("# Kleaf kernel_aarch64 package\n", encoding="utf-8")
     (path / "Makefile").write_text(
-        f"VERSION = 6\nPATCHLEVEL = 6\nSUBLEVEL = {sublevel}\nEXTRAVERSION =\n"
-        "endif\n\n"
-        "# Limit inlining across translation units to reduce binary size\n"
-        "KBUILD_LDFLAGS += -mllvm -import-instr-limit=5\n\n"
-        "# Check for frame size exceeding threshold during prolog/epilog insertion\n"
-        "# when using lld < 13.0.0.\n",
+        f"VERSION = 6\nPATCHLEVEL = 6\nSUBLEVEL = {sublevel}\nEXTRAVERSION =\n",
         encoding="utf-8",
     )
     if include_kunzite_bzl:
