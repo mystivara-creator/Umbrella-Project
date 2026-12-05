@@ -28,6 +28,14 @@ on:
         options:
           - ksu_next
           - vanilla
+      lto_mode:
+        description: "Clang LTO optimization mode for GKI kernel"
+        required: true
+        default: "thin"
+        type: choice
+        options:
+          - thin
+          - none
   push:
     branches:
       - main
@@ -55,7 +63,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build kunzite ARM64 (${{ inputs.build_mode || 'gki_boot_only' }} / ${{ inputs.root_variant || 'ksu_next' }})
+    name: Build kunzite ARM64 (${{ inputs.build_mode || 'gki_boot_only' }} / ${{ inputs.root_variant || 'ksu_next' }} / lto=${{ inputs.lto_mode || 'thin' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
 
@@ -66,6 +74,7 @@ jobs:
       TARGET_VARIANT: ${{ inputs.variant || 'perf' }}
       ROOT_VARIANT: ${{ inputs.root_variant || 'ksu_next' }}
       BUILD_MODE: ${{ inputs.build_mode || 'gki_boot_only' }}
+      LTO_MODE: ${{ inputs.lto_mode || 'thin' }}
       KSU_NEXT_TAG: "v3.4.2"
       KSU_NEXT_SHA: "4c706b5938665866ebe16944a481a7b91e3396af"
       KSU_NEXT_VERSION: "33355"
@@ -112,15 +121,24 @@ jobs:
             echo "All host prerequisites already present."
           fi
 
+      - name: Restore AOSP prebuilt toolchains cache
+        if: ${{ env.BUILD_MODE != 'query_and_config_only' }}
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.KLEAF_WS }}/prebuilts
+          key: umbrella-aosp-prebuilts-v1-${{ runner.os }}-r510928-${{ hashFiles('tools/setup_kleaf_workspace.py') }}
+          restore-keys: |
+            umbrella-aosp-prebuilts-v1-${{ runner.os }}-r510928-
+
       - name: Restore Bazel action cache
         uses: actions/cache@v4
         with:
           path: ${{ env.BAZEL_DISK_CACHE }}
-          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ hashFiles('config/sources/kernel-source.json', 'patches/**') }}
+          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-${{ hashFiles('config/sources/kernel-source.json', 'patches/**') }}
           restore-keys: |
+            umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-
             umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-
             umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-
-            umbrella-kleaf-${{ runner.os }}-kunzite-
 
       - name: Assemble SHA-pinned Kleaf + Xiaomi kunzite workspace
         run: |
@@ -133,14 +151,24 @@ jobs:
           fi
           python3 tools/setup_kleaf_workspace.py "${SETUP_ARGS[@]}"
 
+          # Prune .git packfiles inside prebuilts/ so AOSP toolchain cache stays compact and fast to restore
+          if [ "$BUILD_MODE" != "query_and_config_only" ] && [ -d "$KLEAF_WS/prebuilts" ]; then
+            find "$KLEAF_WS/prebuilts" -maxdepth 6 -type d -name ".git" -exec rm -rf {} + 2>/dev/null || true
+          fi
+
           mkdir -p "$KLEAF_WS/umbrella_config"
           cat > "$KLEAF_WS/umbrella_config/gki_stock_compat.fragment" <<'EOF'
-          # 6.6.144-Umbrella-Mystivara boot-only fragment (F3 Iterasi 2)
+          # 6.6.144-Umbrella-Mystivara boot-only fragment (F3 Iterasi 3)
           CONFIG_LOCALVERSION="-Umbrella-Mystivara"
           # CONFIG_MODULE_SIG_PROTECT is not set
           CONFIG_DEFAULT_BBR=y
           CONFIG_DEFAULT_TCP_CONG="bbr"
+          CONFIG_NET_SCH_DEFAULT=y
+          CONFIG_DEFAULT_FQ=y
           CONFIG_BLK_WBT_MQ=y
+          CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
+          CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y
+          # CONFIG_RCU_LAZY_DEFAULT_OFF is not set
           EOF
 
           if [ "$ROOT_VARIANT" = "ksu_next" ]; then
@@ -248,6 +276,7 @@ jobs:
             --jobs="$NJOBS"
             --verbose_failures
             --define=FACTORY_BUILD=None
+            --lto="$LTO_MODE"
             --ignore_missing_projects
             --incompatible_sandbox_hermetic_tmp=false
             --nozstd_dwarf_compression
@@ -268,7 +297,7 @@ jobs:
             STAGE1_FLAGS=("${GKI_FLAGS[@]}")
           fi
 
-          echo "=== Stage 1: Building core GKI (${GKI_TARGETS[*]}) with --jobs=${NJOBS} ==="
+          echo "=== Stage 1: Building core GKI (${GKI_TARGETS[*]}) with --jobs=${NJOBS} --lto=${LTO_MODE} ==="
           tools/bazel --output_user_root="$BAZEL_OUT_ROOT" build \
             "${STAGE1_FLAGS[@]}" \
             --defconfig_fragment=//umbrella_config:gki_stock_compat.fragment \
@@ -292,12 +321,13 @@ jobs:
           done
 
           echo "=== Stage 1 Binary Guard (banner, <36 MiB ABL limit, IKCFG) ==="
-          python3 - "$DIST_DIR/Image" "$ROOT_VARIANT" <<'PYEOF'
+          python3 - "$DIST_DIR/Image" "$ROOT_VARIANT" "$LTO_MODE" <<'PYEOF'
           import gzip, pathlib, struct, sys
           b = pathlib.Path(sys.argv[1]).read_bytes()
           root_variant = sys.argv[2]
+          lto_mode = sys.argv[3]
           _, img_size, _ = struct.unpack_from("<QQQ", b, 8)
-          print(f"Image file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB | root_variant={root_variant}")
+          print(f"Image file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB | root_variant={root_variant} | lto={lto_mode}")
           assert b"6.6.144-Umbrella-Mystivara" in b, "Missing 6.6.144-Umbrella-Mystivara banner"
           assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
           st = b.find(b"IKCFG_ST"); ed = b.find(b"IKCFG_ED", st)
@@ -306,15 +336,22 @@ jobs:
               'CONFIG_LOCALVERSION="-Umbrella-Mystivara"',
               '# CONFIG_MODULE_SIG_PROTECT is not set',
               'CONFIG_DEFAULT_BBR=y',
+              'CONFIG_DEFAULT_FQ=y',
+              'CONFIG_DEFAULT_NET_SCH="fq"',
               'CONFIG_BLK_WBT_MQ=y',
+              'CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y',
+              'CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y',
+              '# CONFIG_RCU_LAZY_DEFAULT_OFF is not set',
           ]
+          if lto_mode == "thin":
+              required.append('CONFIG_LTO_CLANG_THIN=y')
           if root_variant == "ksu_next":
               required.append('CONFIG_KSU=y')
           for req in required:
               assert req in cfg, f"Missing expected IKCFG line: {req}"
           if root_variant == "vanilla":
               assert 'CONFIG_KSU=y' not in cfg, "Vanilla variant must not enable CONFIG_KSU=y"
-          print(f"Stage 1 Binary Guard ({root_variant}): PASS")
+          print(f"Stage 1 Binary Guard ({root_variant}, lto={lto_mode}): PASS")
           PYEOF
 
           if [ "$BUILD_MODE" = "full_mixed_build" ]; then

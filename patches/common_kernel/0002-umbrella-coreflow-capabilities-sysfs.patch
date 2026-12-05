@@ -10,7 +10,7 @@ diff --git a/drivers/misc/umbrella_coreflow.c b/drivers/misc/umbrella_coreflow.c
 new file mode 100644
 --- /dev/null
 +++ b/drivers/misc/umbrella_coreflow.c
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,103 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Umbrella Project read-only capability telemetry for optional CoreFlow
@@ -53,9 +53,13 @@ new file mode 100644
 +		"psi=%d\n"
 +		"lru_gen=%d\n"
 +		"tcp_bbr=%d\n"
++		"qdisc_fq_default=%d\n"
 +		"ufs_hcd=%d\n"
 +		"zram_writeback=%d\n"
 +		"wbt_mq=%d\n"
++		"wq_power_efficient=%d\n"
++		"rcu_lazy=%d\n"
++		"lto_thin=%d\n"
 +		"ksu_builtin=%d\n"
 +		"bypass_charging_gki=0\n"
 +		"frame_p99_native_gki=0\n"
@@ -67,9 +71,13 @@ new file mode 100644
 +		IS_ENABLED(CONFIG_PSI),
 +		IS_ENABLED(CONFIG_LRU_GEN),
 +		IS_ENABLED(CONFIG_TCP_CONG_BBR),
++		IS_ENABLED(CONFIG_DEFAULT_FQ),
 +		IS_ENABLED(CONFIG_SCSI_UFSHCD),
 +		IS_ENABLED(CONFIG_ZRAM_WRITEBACK),
 +		IS_ENABLED(CONFIG_BLK_WBT_MQ),
++		IS_ENABLED(CONFIG_WQ_POWER_EFFICIENT_DEFAULT),
++		IS_ENABLED(CONFIG_RCU_LAZY) && !IS_ENABLED(CONFIG_RCU_LAZY_DEFAULT_OFF),
++		IS_ENABLED(CONFIG_LTO_CLANG_THIN),
 +		IS_ENABLED(CONFIG_KSU));
 +}
 +
