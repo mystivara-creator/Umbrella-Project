@@ -165,6 +165,9 @@ class BuildPipelineTests(unittest.TestCase):
                         "CONFIG_SHADOW_CALL_STACK=y",
                         "CONFIG_TRIM_UNUSED_KSYMS=y",
                         "CONFIG_PREEMPT=y",
+                        "CONFIG_PAGE_IDLE_FLAG=y",
+                        "CONFIG_ARM_GIC_PM=y",
+                        "CONFIG_ARCH_HAS_RESET_CONTROLLER=y",
                     ]
                 )
                 + "\n",
@@ -352,6 +355,9 @@ class BuildPipelineTests(unittest.TestCase):
                 "CONFIG_SHADOW_CALL_STACK=y",
                 "CONFIG_TRIM_UNUSED_KSYMS=y",
                 "CONFIG_PREEMPT=y",
+                "CONFIG_PAGE_IDLE_FLAG=y",
+                "CONFIG_ARM_GIC_PM=y",
+                "CONFIG_ARCH_HAS_RESET_CONTROLLER=y",
             ]) + "\n"
 
             def make_arm64_img(hdr_image_size: int, include_cert: bool = True) -> bytes:

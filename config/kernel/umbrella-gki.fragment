@@ -1,5 +1,6 @@
 # 6.6.144-Umbrella-Mystivara GKI boot-only fragment (F3 Iterasi 3 + Opsi A module trust)
 # NOTE: Never write Kconfig macro tokens in comments (Kleaf parses fragment comments).
+# NOTE: Never disable DAMON (breaks PAGE_IDLE_FLAG / enum pageflags ABI) or ARCH_TEGRA/SUNXI/HISI (drops ARM_GIC_PM / ARCH_HAS_RESET_CONTROLLER).
 CONFIG_LOCALVERSION="-Umbrella-Mystivara"
 CONFIG_MODULE_SIG_PROTECT=y
 CONFIG_DEFAULT_BBR=y
@@ -11,16 +12,12 @@ CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y
 CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y
 # CONFIG_RCU_LAZY_DEFAULT_OFF is not set
 
-# Trim non-kunzite foreign SoC and cloud-VM leaf drivers to keep Qualcomm ABL RAM footprint < 36 MiB
-# CONFIG_ARCH_SUNXI is not set
-# CONFIG_ARCH_HISI is not set
-# CONFIG_ARCH_TEGRA is not set
+# Trim strictly isolated non-kunzite leaf drivers (zero core Kconfig/enum ABI side effects)
+# CONFIG_BLK_DEV_NVME is not set
+# CONFIG_SCSI_UFSHCD_PCI is not set
 # CONFIG_PCIE_KIRIN is not set
 # CONFIG_SERIAL_SAMSUNG is not set
 # CONFIG_SERIAL_SPRD is not set
-# CONFIG_BLK_DEV_NVME is not set
-# CONFIG_SCSI_UFSHCD_PCI is not set
 # CONFIG_VIRTIO_FS is not set
 # CONFIG_VHOST_VSOCK is not set
-# CONFIG_DAMON is not set
 # CONFIG_KUNIT_DEBUGFS is not set
