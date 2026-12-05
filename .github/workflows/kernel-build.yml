@@ -247,6 +247,7 @@ jobs:
             --disk_cache="$BAZEL_DISK_CACHE"
             --jobs="$NJOBS"
             --verbose_failures
+            --define=FACTORY_BUILD=None
             --ignore_missing_projects
             --incompatible_sandbox_hermetic_tmp=false
             --nozstd_dwarf_compression
@@ -254,7 +255,6 @@ jobs:
           )
           VENDOR_FLAGS=(
             "${GKI_FLAGS[@]}"
-            --define=FACTORY_BUILD=None
             --user_kmi_symbol_lists=//msm-kernel:android/abi_gki_aarch64_qcom
             --//msm-kernel:skip_abl=true
             --//msm-kernel:skip_abi=true

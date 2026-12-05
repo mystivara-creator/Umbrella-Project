@@ -328,6 +328,12 @@ class BuildPipelineTests(unittest.TestCase):
             if "tools/bazel" in line or "verify_build_artifacts.py" in line or "setup_kleaf_workspace.py" in line:
                 self.assertNotIn("|| true", line)
 
+        gki_flags_start = raw_kb.index("GKI_FLAGS=(")
+        gki_flags_end = raw_kb.index(")", gki_flags_start)
+        gki_flags_block = raw_kb[gki_flags_start:gki_flags_end]
+        self.assertIn("--define=FACTORY_BUILD=None", gki_flags_block)
+        self.assertNotIn("//msm-kernel:", gki_flags_block)
+
     def test_verify_build_artifacts_gki_boot_only_abl_and_abi_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp) / "dist"
