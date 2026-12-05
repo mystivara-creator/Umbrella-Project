@@ -89,7 +89,7 @@
     {
       "key": "wbt_mq",
       "kconfig": "CONFIG_BLK_WBT_MQ",
-      "description": "blk-mq writeback throttling enabled for storage latency control"
+      "description": "blk-mq writeback throttling indicator (0 when disabled to avoid double-throttling over vendor cpq)"
     },
     {
       "key": "wq_power_efficient",

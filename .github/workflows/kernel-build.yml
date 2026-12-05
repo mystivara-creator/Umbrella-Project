@@ -330,7 +330,6 @@ jobs:
               'CONFIG_DEFAULT_BBR=y',
               'CONFIG_DEFAULT_FQ=y',
               'CONFIG_DEFAULT_NET_SCH="fq"',
-              'CONFIG_BLK_WBT_MQ=y',
               'CONFIG_WQ_POWER_EFFICIENT_DEFAULT=y',
               'CONFIG_RCU_NOCB_CPU=y',
               'CONFIG_RCU_NOCB_CPU_DEFAULT_ALL=y',
@@ -343,6 +342,7 @@ jobs:
               required.append('CONFIG_KSU=y')
           for req in required:
               assert req in cfg, f"Missing expected IKCFG line: {req}"
+          assert 'CONFIG_BLK_WBT_MQ=y' not in cfg, "CONFIG_BLK_WBT_MQ=y must remain disabled (vendor cpq handles UFS QoS)"
           if root_variant == "vanilla":
               assert 'CONFIG_KSU=y' not in cfg, "Vanilla variant must not enable CONFIG_KSU=y"
           print(f"Stage 1 Binary Guard ({root_variant}, lto={lto_mode}): PASS")
