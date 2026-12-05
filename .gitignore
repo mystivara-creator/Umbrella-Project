@@ -47,6 +47,8 @@ modules.order
 !/tools/*.py
 !/tools/*.sh
 
-# Last match wins: governance negations must not expose the local stock config.
+# Last match wins: governance negations must not expose local stock config or Python bytecode.
 /config/kernel/kunzite-stock.config
+**/__pycache__/
+*.py[cod]
 
