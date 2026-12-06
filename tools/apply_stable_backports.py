@@ -134,7 +134,7 @@ def main() -> int:
         return 0
 
     raise ValueError(
-        f"Unsupported target {major}.{minor}.{sublevel}; supported audit families are 6.6.y and 6.12.y"
+        f"Unsupported target {major}.{minor}.{sublevel}; supported audit families are 6.6.y, 6.12.y, and 6.18.y"
     )
 
 
