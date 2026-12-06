@@ -86,6 +86,7 @@ def create_synthetic_upstream_kernel_repo(path: Path, sublevel: int = 118, inclu
             "\t}\n\n"
             "\ttrace_android_vh_migration_target_bypass(page, &bypass);\n"
         ),
+        "mm/zsmalloc.c": '\treturn min_t(int, ZS_SIZE_CLASSES - 1, idx);\n}\n\nstatic inline void class_stat_inc(struct size_class *class,\n\t\t\t\tint type, unsigned long cnt)\n{\n\n\n/* ---- */\n{\n\tstruct size_class *class;\n\n\tclass = pool->size_class[get_size_class_index(size)];\n\n\treturn class->index;\n}\n\n\n/* ---- */\n\tif (!handle)\n\t\treturn (unsigned long)ERR_PTR(-ENOMEM);\n\n\t/* extra space in chunk to keep the handle */\n\tsize += ZS_HANDLE_SIZE;\n\tclass = pool->size_class[get_size_class_index(size)];\n\n\t/* pool->lock effectively protects the zpage migration */\n\tspin_lock(&pool->lock);\n\n\n/* ---- */\n',
         "mm/vmscan.c": (
             "/* memory reclaim */\n"
             "\ttarget_lruvec = mem_cgroup_lruvec(sc->target_mem_cgroup, pgdat);\n\n"

@@ -1,0 +1,46 @@
+From 310bde7082ad Mon Sep 17 00:00:00 2001
+From: Longlong Xia <xialonglong@kylinos.cn>
+Subject: [PATCH] zsmalloc: account for handle size in class lookup
+
+Backport of Linux stable 6.6.163 commit 310bde7082ad for Umbrella F3 Iterasi 7:
+- Pure .c-only change in mm/zsmalloc.c (zero header, struct, Kconfig, or KMI export delta).
+- zs_lookup_class_index() now classifies size + ZS_HANDLE_SIZE exactly like zs_malloc(),
+  so zram recompression no longer accepts replacements with no allocation benefit or
+  rejects ones that would save memory.
+
+diff --git a/mm/zsmalloc.c b/mm/zsmalloc.c
+index 14327fc34aa7..85cb0d06db01 100644
+--- a/mm/zsmalloc.c
++++ b/mm/zsmalloc.c
+@@ -516,6 +516,11 @@ static int get_size_class_index(int size)
+ 	return min_t(int, ZS_SIZE_CLASSES - 1, idx);
+ }
+ 
++static struct size_class *lookup_size_class(struct zs_pool *pool, size_t size)
++{
++	return pool->size_class[get_size_class_index(size + ZS_HANDLE_SIZE)];
++}
++
+ static inline void class_stat_inc(struct size_class *class,
+ 				int type, unsigned long cnt)
+ {
+@@ -1163,7 +1168,7 @@ unsigned int zs_lookup_class_index(struct zs_pool *pool, unsigned int size)
+ {
+ 	struct size_class *class;
+ 
+-	class = pool->size_class[get_size_class_index(size)];
++	class = lookup_size_class(pool, size);
+ 
+ 	return class->index;
+ }
+@@ -1372,9 +1377,7 @@ unsigned long zs_malloc(struct zs_pool *pool, size_t size, gfp_t gfp)
+ 	if (!handle)
+ 		return (unsigned long)ERR_PTR(-ENOMEM);
+ 
+-	/* extra space in chunk to keep the handle */
+-	size += ZS_HANDLE_SIZE;
+-	class = pool->size_class[get_size_class_index(size)];
++	class = lookup_size_class(pool, size);
+ 
+ 	/* pool->lock effectively protects the zpage migration */
+ 	spin_lock(&pool->lock);
