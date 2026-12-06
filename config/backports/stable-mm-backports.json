@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "updated": "2026-12-06",
+  "purpose": "Audit and optionally apply the Umbrella MM stable backport series to a local upstream stable kernel tree.",
+  "targets": {
+    "6.6.y": {
+      "minimum_sublevel": 163,
+      "validated_tags": [
+        "v6.6.163",
+        "v6.6.164"
+      ],
+      "patches": [
+        {
+          "path": "patches/stable/linux-6.6.y/0001-mm-vmscan-ratelimited-memcg-stats.patch",
+          "upstream_commit": "90a6f2a8f4423ff4ae17396c7933983926d9e655",
+          "feature": "memcg_ratelimited_reclaim_flush"
+        },
+        {
+          "path": "patches/stable/linux-6.6.y/0002-mm-compaction-target-order-limit.patch",
+          "upstream_commit": "1883e8ac96ddd73a87db7f2f8c06111148a3db6f",
+          "feature": "compaction_target_order_limit"
+        }
+      ],
+      "upstream_native": [
+        "zsmalloc_handle_size_lookup"
+      ]
+    },
+    "6.12.y": {
+      "minimum_sublevel": 121,
+      "validated_tags": [
+        "v6.12.121"
+      ],
+      "patches": [],
+      "upstream_native": [
+        "memcg_ratelimited_reclaim_flush",
+        "compaction_target_order_limit",
+        "zsmalloc_handle_size_lookup"
+      ]
+    }
+  }
+}
