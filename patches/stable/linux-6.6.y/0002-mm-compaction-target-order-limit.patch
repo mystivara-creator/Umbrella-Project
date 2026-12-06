@@ -23,7 +23,7 @@ This is a .c-only change; no public headers, structures, Kconfig, or exports.
 diff --git a/mm/compaction.c b/mm/compaction.c
 --- a/mm/compaction.c
 +++ b/mm/compaction.c
-@@ -1350,11 +1350,12 @@ static bool suitable_migration_target(struct compact_control *cc,
+@@ -1350,10 +1350,11 @@ static bool suitable_migration_target(struct compact_control *cc,
  	/* If the page is a large free page, then disallow migration */
  	if (PageBuddy(page)) {
 +		int order = cc->order > 0 ? cc->order : pageblock_order;
