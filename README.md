@@ -4,22 +4,23 @@ Kernel Android independen untuk **Redmi Note 15 5G (`kunzite` / board `parrot`)*
 
 Proyek ini aku bangun di bawah **Mystivara** sebagai kernel berbasis GKI (`android15-6.6`, KMI gen `8`, 4 KiB) yang fokus ke stabilitas, responsivitas yang benar-benar bisa diukur, dan efisiensi daya — tanpa mengorbankan kompatibilitas modul stok Xiaomi/Qualcomm. Nantinya juga akan mendukung integrasi opsional dengan [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine), tapi keduanya tetap bisa berdiri sendiri.
 
-## Status Saat Ini
+## Status Engineering (6 Desember 2026)
 
-- **Target aktif terverifikasi di hardware (Milestone F1–F3 & F4 v1):**
-  - **Device:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`)
-  - **ROM:** HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`)
-  - **Kernel aktif:** **`6.6.144-Umbrella-Mystivara`** (`(Umbrella@Mystivara)`, AOSP `android15-6.6` LTS @ `79b0613b1469`, GKI `boot.img` v4)
-  - **Varian build di CI (`root_variant`):**
-    - **`ksu_next`** (default): **KernelSU-Next `v3.4.2` BUILT-IN (GKI2)**, Hook mode `Tracepoint`
-    - **`vanilla`**: murni tanpa root built-in
-  - **Bukti verifikasi hardware:**
-    - Audit ABI GKI (`--gki-only`) terhadap 268 modul `/vendor_dlkm` stok: **13.828 / 13.828 symbol `vmlinux` cocok (100%, 0 mismatch)**.
-    - Ukuran RAM kernel terjaga di bawah batas Qualcomm ABL (`hdr_image_size = 35,75 MiB < 36 MiB`), `dm-verity` tetap `enforcing` (tanpa menyentuh `system_dlkm` atau `vbmeta`).
-    - Berhasil boot langsung di perangkat asli dengan **451 modul termuat bersih** (5G, Wi-Fi, Bluetooth, kamera, touchscreen, charging, thermal, dan 96 modul `system_dlkm` aktif), **TCP default `bbr`**, serta **`/sys/kernel/umbrella/{version,capabilities}`** aktif untuk CoreFlow Engine.
-    - Baseline performa & telemetri F2 direkam di [kunzite-china-f1-baseline.json](docs/baselines/kunzite-china-f1-baseline.json).
-- **Region lain (`MIXM`, `IDXM`, dll.):** masih `reference_only` / `planned` sampai diuji langsung di hardware (mengikuti kebijakan fail-closed di [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
-- **Tahap berikutnya:** iterasi optimasi terukur F3 lanjutan (termasuk backport selektif KMI-safe dari Linux 6.12) dengan perbandingan benchmark langsung terhadap baseline F2.
+### Baseline yang sudah diuji di perangkat
+
+- **Perangkat referensi:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`), HyperOS 4 China `OS4.0.2.0.XPQCNXM`.
+- **Kernel pada snapshot hardware terakhir:** `6.6.144-Umbrella-Mystivara` (F3 Iterasi 4), bukan identitas kandidat terbaru.
+- **Bukti yang direkam:** audit ABI GKI mencatat `13.828/13.828` symbol cocok pada baseline; snapshot F3 merekam 450 modul aktif. Snapshot F1 dan F3 tersedia di `docs/baselines/`.
+- **Batas deployment:** hasil ini hanya berlaku pada firmware China yang diuji. Region Global/Indonesia tetap `reference_only` atau `planned` sampai diuji langsung.
+
+### Kandidat terbaru pada branch `main`
+
+- **Identitas kandidat:** `6.6.144-Karasu-烏.perfx` (`CONFIG_LOCALVERSION`), strategi GKI boot-only.
+- **F3 patch stack:** iterasi 5 (ratelimited memcg statistics flush), iterasi 6 (compaction target-order limit), iterasi 7 (zsmalloc class lookup memperhitungkan handle size).
+- **CI:** build pada commit `70d8021` lulus melalui [Umbrella Kernel Build #63](https://github.com/mystivara-creator/Umbrella-Project/actions/runs/47602470053). HEAD `main` setelahnya hanya menghapus dokumen handoff.
+- **Status hardware:** kandidat `Karasu` / F3 Iterasi 7 **belum boleh dianggap boot-verified**. CI membuktikan pipeline build dan artifact gates, bukan boot, stabilitas harian, atau peningkatan performa di perangkat.
+
+Jangan menyamakan snapshot kernel hardware lama dengan kandidat terbaru hanya karena keduanya berasal dari perangkat dan source baseline yang sama. Perubahan release identity atau patch kernel memerlukan uji ulang.
 
 ## Cara Kerja & Struktur Repositori
 
@@ -36,7 +37,7 @@ Umbrella-Project/
 └── .github/workflows/    CI validasi metadata dan build Kleaf ARM64
 ```
 
-Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image` di `boot.img` v4 sambil mempertahankan `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, dan `dtbo` stok) supaya seluruh driver proprietary Qualcomm/Xiaomi tetap 100% stabil.
+Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image` di `boot.img` v4 sambil mempertahankan `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, dan `dtbo` stok) untuk menjaga kompatibilitas dengan driver proprietary Qualcomm/Xiaomi.
 
 ## Roadmap Singkat
 
@@ -46,7 +47,7 @@ Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image
 - [ ] **F3 — Measured improvements:** identitas Umbrella Kernel + optimasi terukur (satu subsistem per iterasi, wajib lulus ABI gate & benchmark).
 - [ ] **F4 — Optional CoreFlow integration:** antarmuka kapabilitas terversi yang ditemukan saat runtime.
 
-Detail lengkap ada di [CHECKPOINT_F1_CHINA.md](docs/CHECKPOINT_F1_CHINA.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), dan [SOURCE_POLICY.md](docs/SOURCE_POLICY.md).
+Detail lengkap ada di [CHECKPOINT_F1_CHINA.md](docs/CHECKPOINT_F1_CHINA.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), [PERFORMANCE_ENGINEERING.md](docs/PERFORMANCE_ENGINEERING.md), dan [SOURCE_POLICY.md](docs/SOURCE_POLICY.md).
 
 ## Validasi Lokal
 
