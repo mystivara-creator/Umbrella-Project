@@ -189,15 +189,15 @@ jobs:
           exports_files(["gki_stock_compat.fragment"])
           EOF
 
-          # Produce concise 6.6.144-Umbrella-Mystivara release string for common (fail-closed verification)
+          # Produce concise 6.6.144-Karasu-烏.perfx release string for common (fail-closed verification)
           sed -i 's/echo \$scmversion/if [ "$KERNEL_DIR" = "common" ]; then echo ""; else echo $scmversion; fi/' \
             "$KLEAF_WS/build/kernel/kleaf/impl/stamp.bzl"
           grep -q 'if \[ "\$KERNEL_DIR" = "common" \]' "$KLEAF_WS/build/kernel/kleaf/impl/stamp.bzl"
 
           # Stamp official Umbrella@Mystivara identity in /proc/version (fail-closed verification)
-          sed -i 's/export KBUILD_BUILD_USER=kleaf/export KBUILD_BUILD_USER=Umbrella\n          export KBUILD_BUILD_HOST=Mystivara/' \
+          sed -i 's/export KBUILD_BUILD_USER=kleaf/export KBUILD_BUILD_USER=Karasu\n          export KBUILD_BUILD_HOST=Mystivara/' \
             "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
-          grep -q 'export KBUILD_BUILD_USER=Umbrella' "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
+          grep -q 'export KBUILD_BUILD_USER=Karasu' "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
           grep -q 'export KBUILD_BUILD_HOST=Mystivara' "$KLEAF_WS/build/kernel/kleaf/impl/kernel_env.bzl"
 
           # Keep common/ git status clean for --config=stamp after applying verified KMI-safe Umbrella patches
@@ -317,12 +317,12 @@ jobs:
           lto_mode = sys.argv[3]
           _, img_size, _ = struct.unpack_from("<QQQ", b, 8)
           print(f"Image file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB | root_variant={root_variant} | lto={lto_mode}")
-          assert b"6.6.144-Umbrella-Mystivara" in b, "Missing 6.6.144-Umbrella-Mystivara banner"
+          assert "6.6.144-Karasu-烏.perfx".encode("utf-8") in b, "Missing 6.6.144-Karasu-烏.perfx banner"
           assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
           st = b.find(b"IKCFG_ST"); ed = b.find(b"IKCFG_ED", st)
           cfg = set(gzip.decompress(b[st+8:ed]).decode().splitlines())
           required = [
-              'CONFIG_LOCALVERSION="-Umbrella-Mystivara"',
+              'CONFIG_LOCALVERSION="-Karasu-烏.perfx"',
               '# CONFIG_MODULE_SIG_PROTECT is not set',
               'CONFIG_PAGE_IDLE_FLAG=y',
               'CONFIG_ARM_GIC_PM=y',

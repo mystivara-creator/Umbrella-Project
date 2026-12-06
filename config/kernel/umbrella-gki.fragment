@@ -1,10 +1,10 @@
-# 6.6.144-Umbrella-Mystivara GKI boot-only fragment (F3 Iterasi 4 — hardware-verified)
+# 6.6.144-Karasu-烏.perfx GKI boot-only fragment (F3 Iterasi 4 — hardware-verified)
 # NOTE: Never write Kconfig macro tokens in comments (Kleaf parses fragment comments).
 # Hardware-proven on kunzite HyperOS 4 China (OS4.0.2.0.XPQCNXM):
 # - Keeps all stock GKI drivers intact (zero trimmed drivers, hdr_image_size < 36 MiB ABL limit).
 # - Disables protected-symbol enforcement so all 451 stock /system_dlkm + /vendor_dlkm modules load with dm-verity enforcing.
 # - Drops mq writeback throttling after A/B benchmark at matched 1900800 kHz proved -5.4% write, -9.4% cold-read, and -15.4% rand4k p95 latency on top of vendor cpq.
-CONFIG_LOCALVERSION="-Umbrella-Mystivara"
+CONFIG_LOCALVERSION="-Karasu-烏.perfx"
 # CONFIG_MODULE_SIG_PROTECT is not set
 CONFIG_DEFAULT_BBR=y
 CONFIG_DEFAULT_TCP_CONG="bbr"
