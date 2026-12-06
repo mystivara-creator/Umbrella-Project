@@ -2,9 +2,8 @@ name: Foundation validation
 
 on:
   push:
+    branches: [main]
     paths:
-      - 'README.md'
-      - 'docs/**'
       - 'interfaces/**'
       - 'config/devices/**'
       - 'config/sources/**'
@@ -15,10 +14,25 @@ on:
       - 'tests/**'
       - '.github/workflows/foundation.yml'
   pull_request:
+    branches: [main]
+    paths:
+      - 'interfaces/**'
+      - 'config/devices/**'
+      - 'config/sources/**'
+      - 'config/keys/**'
+      - 'config/testing/**'
+      - 'patches/**'
+      - 'tools/**'
+      - 'tests/**'
+      - '.github/workflows/foundation.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -31,4 +45,3 @@ jobs:
         run: python3 tools/validate_coreflow_contract.py
       - name: Run build and ABI regression tests
         run: python3 -m unittest discover -s tests -v
-

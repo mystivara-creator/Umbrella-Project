@@ -1,14 +1,27 @@
 name: Umbrella source metadata audit
+
 on:
   push:
+    branches: [main]
     paths:
       - 'config/sources/**'
       - 'tools/source_audit.py'
       - '.github/workflows/source-audit.yml'
   pull_request:
+    branches: [main]
+    paths:
+      - 'config/sources/**'
+      - 'tools/source_audit.py'
+      - '.github/workflows/source-audit.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: source-audit-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   metadata:
     runs-on: ubuntu-latest

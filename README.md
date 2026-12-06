@@ -76,14 +76,21 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 ## Documentation, Community & Support
 
-Full documentation, release notes, and ecosystem guides are available on the official **Mystivara** website:
+Full documentation, release notes, and ecosystem guides are available on the official **Mystivara** website.
 
-- **Official Website & Docs:** [mystivara-creator.github.io](https://mystivara-creator.github.io/)
-- **Telegram Channel:** [@VaraProjects](https://t.me/VaraProjects)
-- **Community Group:** [@VaraProjectsDiscussion](https://t.me/VaraProjectsDiscussion)
-- **GitHub:** [@mystivara-creator](https://github.com/mystivara-creator)
-- **Social Media:** [YouTube (@mystivara1)](https://youtube.com/@mystivara1) · [YouTube (@hylentzz)](https://youtube.com/@hylentzz) · [Instagram (@mystivara)](https://instagram.com/mystivara) · [Threads (@mystivara)](https://threads.net/@mystivara)
-- **Support Development:** [SociaBuzz](https://sociabuzz.com/hylentzzbroo)
+<p align="left">
+  <a href="https://mystivara-creator.github.io/"><img src="https://img.shields.io/badge/Website-Mystivara-111827?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Mystivara Website"></a>
+  <a href="https://t.me/VaraProjects"><img src="https://img.shields.io/badge/Telegram-Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel"></a>
+  <a href="https://t.me/VaraProjectsDiscussion"><img src="https://img.shields.io/badge/Telegram-Group-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Group"></a>
+  <a href="https://sociabuzz.com/hylentzzbroo"><img src="https://img.shields.io/badge/Support-SociaBuzz-16A34A?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="SociaBuzz"></a>
+</p>
+<p align="left">
+  <a href="https://github.com/mystivara-creator"><img src="https://img.shields.io/badge/GitHub-mystivara--creator-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"></a>
+  <a href="https://youtube.com/@mystivara1"><img src="https://img.shields.io/badge/YouTube-@mystivara1-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube @mystivara1"></a>
+  <a href="https://youtube.com/@hylentzz"><img src="https://img.shields.io/badge/YouTube-@hylentzz-CC0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube @hylentzz"></a>
+  <a href="https://instagram.com/mystivara"><img src="https://img.shields.io/badge/Instagram-@mystivara-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram"></a>
+  <a href="https://threads.net/@mystivara"><img src="https://img.shields.io/badge/Threads-@mystivara-000000?style=for-the-badge&logo=threads&logoColor=white" alt="Threads"></a>
+</p>
 
 ---
 

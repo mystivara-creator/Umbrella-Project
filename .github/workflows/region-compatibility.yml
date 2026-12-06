@@ -1,15 +1,29 @@
 name: Umbrella region compatibility gate
+
 on:
   push:
+    branches: [main]
     paths:
       - 'config/compatibility/**'
       - 'tools/validate_regions.py'
       - 'tests/test_region_manifest.py'
       - '.github/workflows/region-compatibility.yml'
   pull_request:
+    branches: [main]
+    paths:
+      - 'config/compatibility/**'
+      - 'tools/validate_regions.py'
+      - 'tests/test_region_manifest.py'
+      - '.github/workflows/region-compatibility.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: region-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   manifest:
     runs-on: ubuntu-latest

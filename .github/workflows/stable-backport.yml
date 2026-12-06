@@ -17,9 +17,14 @@ on:
       - 'tools/apply_stable_backports.py'
       - 'tests/test_stable_backports.py'
       - '.github/workflows/stable-backport.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: stable-backport-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   stable-source:
