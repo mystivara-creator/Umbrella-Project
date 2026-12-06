@@ -36,6 +36,18 @@
         "compaction_target_order_limit",
         "zsmalloc_handle_size_lookup"
       ]
+    },
+    "6.18.y": {
+      "minimum_sublevel": 67,
+      "validated_tags": [
+        "v6.18.67"
+      ],
+      "patches": [],
+      "upstream_native": [
+        "memcg_ratelimited_reclaim_flush",
+        "compaction_target_order_limit",
+        "zsmalloc_handle_size_lookup"
+      ]
     }
   }
 }
