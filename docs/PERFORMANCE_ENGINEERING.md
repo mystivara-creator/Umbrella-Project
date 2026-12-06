@@ -33,7 +33,7 @@ Record these where available:
 
 - **Responsiveness:** app launch distribution, scheduler wake-up/runqueue delay, FrameTimeline frame-time p50/p95/p99. Average FPS alone is insufficient.
 - **CPU pressure:** PSI some/full, context switches, scheduler delay, frequency residency and thermal cap state.
-- **Memory:** PSI memory some/full, \`allocstall\`, \`pgscan_direct\`, \`pgsteal_direct\`, kswapd activity, \`compact_stall\`, zram original/compressed size and writeback.
+- **Memory:** PSI memory some/full, `allocstall`, `pgscan_direct`, `pgsteal_direct`, kswapd activity, `compact_stall`, zram original/compressed size and writeback.
 - **Storage:** cache-controlled cold read, sequential write with fsync, random 4 KiB latency p50/p95/p99, queue state, and vendor cpq configuration.
 - **Power/thermal:** battery current/energy over a fixed workload, battery and SoC temperatures, thermal throttling, CPU/GPU frequency residency.
 - **Reliability:** kernel warnings/oops, watchdog, module load state, radio/camera/storage/charging behavior, suspend/resume and recovery.
