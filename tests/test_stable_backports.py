@@ -49,6 +49,8 @@ class StableBackportTests(unittest.TestCase):
         self.assertEqual(len(data["targets"]["6.6.y"]["patches"]), 2)
         self.assertEqual(data["targets"]["6.6.y"]["upstream_native"], ["zsmalloc_handle_size_lookup"])
         self.assertEqual(len(data["targets"]["6.12.y"]["patches"]), 0)
+        self.assertEqual(data["targets"]["6.18.y"]["minimum_sublevel"], 67)
+        self.assertEqual(len(data["targets"]["6.18.y"]["patches"]), 0)
 
     def test_detects_missing_6_6_features_without_mutating_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -64,6 +66,15 @@ class StableBackportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "linux"
             self.write_tree(tree, (6, 12, 121), memcg=True, compaction=True, zsmalloc=True)
+            state = backports.feature_state(tree)
+            self.assertTrue(state["memcg_ratelimited_reclaim_flush"])
+            self.assertTrue(state["compaction_target_order_limit"])
+            self.assertTrue(state["zsmalloc_handle_size_lookup"])
+
+    def test_detects_upstream_native_6_18_features(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "linux"
+            self.write_tree(tree, (6, 18, 67), memcg=True, compaction=True, zsmalloc=True)
             state = backports.feature_state(tree)
             self.assertTrue(state["memcg_ratelimited_reclaim_flush"])
             self.assertTrue(state["compaction_target_order_limit"])
