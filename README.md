@@ -1,6 +1,10 @@
 <div align="center">
 
-<img src="docs/assets/karasu-banner.jpg" alt="Karasu (烏) — Mystivara" width="100%" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/karasu-logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/karasu-logo-light.svg" />
+  <img src="docs/assets/karasu-logo-dark.svg" alt="Karasu (烏)" width="128" />
+</picture>
 
 # Karasu (烏)
 
