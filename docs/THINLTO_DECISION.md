@@ -10,14 +10,14 @@ Keep `lto_mode=none` as the default for the kunzite GKI boot-only artifact. Keep
 
 - A previous ThinLTO build measured `hdr_image_size = 36.81 MiB` and failed the 36 MiB ABL gate. The revert commit is `a3676bfd6f5dc465590f50ceeee6dd964ca0d2f9` and records CI run `47522136570`.
 - The workflow was subsequently changed back to `lto_mode=none` by default. This is the correct fail-safe default.
-- An experiment branch (`f3-iter5-thinlto-kallsyms`, commit `c71da8dc1944254c3589b81a8fdc794b04a7a430`) tried `CONFIG_KALLSYMS_ALL=n` to omit non-function data symbols while retaining function backtraces. CI run `47527519017` (`lto=thin`, `ksu_next`) passed the build gates (`hdr_image_size = 35.75 MiB < 36 MiB`, `13,828/13,828` stock GKI ABI matched), but it has not been hardware-booted, A/B benchmarked, or evaluated for crash-triage regressions, so `lto_mode=none` remains the default.
+- An experiment branch (`f3-iter5-thinlto-kallsyms`, commit `c71da8dc1944254c3589b81a8fdc794b04a7a430`) tried `CONFIG_KALLSYMS_ALL=n` to omit non-function data symbols while retaining function backtraces. Although CI run `47527519017` (`lto=thin`, `ksu_next`) passed the build gates (`hdr_image_size = 35.75 MiB < 36 MiB`, `13,828/13,828` stock GKI ABI matched), **disabling `CONFIG_KALLSYMS_ALL` fails to boot on `kunzite` hardware** because proprietary Qualcomm modules depend on data symbols exposed by `KALLSYMS_ALL`. Therefore, **`CONFIG_KALLSYMS_ALL=n` is permanently rejected** for `kunzite`, and `lto_mode=none` with full `CONFIG_KALLSYMS_ALL=y` remains the permanent production baseline.
 - The earlier Machine Outliner / ICF experiments are not accepted as a proven fix. They were reverted after the measured oversize build; do not silently restore them.
 
 ## What ThinLTO can and cannot do
 
 ThinLTO enables cross-translation-unit optimization at link time and may improve selected code paths, but it is not a runtime governor or a guaranteed performance boost. Depending on code layout and linker decisions it can increase or decrease final Image size. It also increases link-time work and build resource use.
 
-`CONFIG_KALLSYMS_ALL=n` may reduce symbol-table data included in the kernel image. It does not trim GKI drivers or alter exported KMI symbols by itself, but it reduces the set of non-text symbols available through kallsyms, which can make some diagnostics less convenient. It must be evaluated as a separate build variable, not assumed harmless for all debugging workflows.
+`CONFIG_KALLSYMS_ALL=n` is **not viable on `kunzite`**: omitting non-function data symbols breaks proprietary Qualcomm vendor modules during boot. Do not re-attempt `CONFIG_KALLSYMS_ALL=n` as a size-reduction workaround.
 
 ## Required experiment matrix
 
