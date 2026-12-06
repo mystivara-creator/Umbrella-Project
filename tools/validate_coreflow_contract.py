@@ -59,7 +59,7 @@ def validate_contract_and_patch(
         or compatibility.get("patch_preserves_module_sig_protect_policy") is not True
         or compatibility.get("kernel_config_fragment") != "config/kernel/umbrella-gki.fragment"
     ):
-        raise ValueError("CoreFlow contract does not preserve the stock vendor-module trust policy")
+        raise ValueError("CoreFlow contract does not preserve the stock vendor-module compatibility policy")
 
     disabled_marker = "# CONFIG_MODULE_SIG_PROTECT is not set"
     if not re.search(r"(?m)^# CONFIG_MODULE_SIG_PROTECT is not set\s*$", kernel_config_text):
@@ -69,7 +69,7 @@ def validate_contract_and_patch(
     if re.search(r"(?m)^CONFIG_MODULE_SIG_PROTECT=y\s*$", kernel_config_text):
         raise ValueError("Conflicting CONFIG_MODULE_SIG_PROTECT=y in kernel config")
     if disabled_marker not in kernel_config_text:
-        raise ValueError("Explicit stock vendor-module trust policy marker is missing")
+        raise ValueError("Explicit stock vendor-module compatibility policy marker is missing")
 
     safety = contract.get("safety", {})
     if (
