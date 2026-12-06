@@ -76,12 +76,14 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 ## Documentation, Community & Support
 
-Full documentation, release notes, and guides are available on the official **Mystivara** website:
+Full documentation, release notes, and ecosystem guides are available on the official **Mystivara** website:
 
-- **Official Website & Docs:** [Mystivara](https://mystivara.com)
-- **GitHub:** [mystivara-creator](https://github.com/mystivara-creator)
-- **Social Media:** [Telegram](https://t.me/mystivara) · [X / Twitter](https://x.com/mystivara) · [Instagram](https://instagram.com/mystivara)
-- **Support Development:** [Sociabuzz](https://sociabuzz.com/mystivara/tribe)
+- **Official Website & Docs:** [mystivara-creator.github.io](https://mystivara-creator.github.io/)
+- **Telegram Channel:** [@VaraProjects](https://t.me/VaraProjects)
+- **Community Group:** [@VaraProjectsDiscussion](https://t.me/VaraProjectsDiscussion)
+- **GitHub:** [@mystivara-creator](https://github.com/mystivara-creator)
+- **Social Media:** [YouTube (@mystivara1)](https://youtube.com/@mystivara1) · [YouTube (@hylentzz)](https://youtube.com/@hylentzz) · [Instagram (@mystivara)](https://instagram.com/mystivara) · [Threads (@mystivara)](https://threads.net/@mystivara)
+- **Support Development:** [SociaBuzz](https://sociabuzz.com/hylentzzbroo)
 
 ---
 
