@@ -10,14 +10,14 @@ Status terakhir diperbarui: **6 Desember 2026**. Status membedakan kesiapan code
 
 ## F1 — Stock-equivalent kernel baseline — hardware evidence recorded
 
-- Device reference: Redmi Note 15 5G \`kunzite\` / \`parrot\`, HyperOS 4 China \`OS4.0.2.0.XPQCNXM\`.
+- Device reference: Redmi Note 15 5G `kunzite` / `parrot`, HyperOS 4 China `OS4.0.2.0.XPQCNXM`.
 - GKI source, Kleaf inputs, toolchain, KMI generation, dan page size dipin.
 - Audit ABI baseline merekam 13.828 dari 13.828 symbol cocok.
 - Snapshot hardware lama tetap menjadi referensi; bukan bukti otomatis untuk kandidat kernel atau firmware baru.
 
 ## F2 — Reliability and measurement baseline — evidence recorded
 
-- Snapshot benchmark/telemetri F1–F3 tersimpan di \`docs/baselines/\`.
+- Snapshot benchmark/telemetri F1–F3 tersimpan di `docs/baselines/`.
 - Eksperimen A/B menggunakan clock yang dicocokkan untuk mengevaluasi writeback throttling.
 - Gerbang deployment tetap membutuhkan boot, module trust, AVB/rollback, dan validasi subsystem pada firmware target.
 
@@ -29,19 +29,19 @@ Perubahan dilakukan satu subsistem per iterasi, dengan provenance patch, review 
 - **Iterasi 5:** backport ratelimited memcg statistics flush pada reclaim.
 - **Iterasi 6:** backport compaction target-order limit.
 - **Iterasi 7:** backport zsmalloc handle-size-aware class lookup untuk menyelaraskan lookup class dengan ukuran alokasi aktual.
-- Kandidat Iterasi 7 telah melewati workflow build pada commit \`70d8021\`; boot/stress/thermal/battery validation untuk kandidat terbaru masih harus direkam.
+- Kandidat Iterasi 7 telah melewati workflow build pada commit `70d8021`; boot/stress/thermal/battery validation untuk kandidat terbaru masih harus direkam.
 
 ## F4 — Optional CoreFlow integration — contract/code present, hardware acceptance pending
 
-- Read-only \`/sys/kernel/umbrella/{version,capabilities}\` patch dan schema version 1 tersedia sebagai kontrak opsional.
+- Read-only `/sys/kernel/umbrella/{version,capabilities}` patch dan schema version 1 tersedia sebagai kontrak opsional.
 - Capability keys diuji agar sinkron dengan nilai yang diemit patch.
-- Kontrak fail-closed; \`hardware_boot_tested=false\` dan \`flash_approved=false\` sampai bukti target terbaru tersedia.
+- Kontrak fail-closed; `hardware_boot_tested=false` dan `flash_approved=false` sampai bukti target terbaru tersedia.
 - Kernel harus tetap berfungsi penuh ketika CoreFlow tidak tersedia.
 
 ## Next engineering gates
 
-1. Bangun kandidat main terbaru dan simpan artifact hashes, \`hdr_image_size\`, IKCONFIG, Module.symvers, serta laporan ABI.
-2. Jalankan uji \`fastboot boot\` (bukan flash permanen) di firmware China yang tepat dengan recovery image siap.
+1. Bangun kandidat main terbaru dan simpan artifact hashes, `hdr_image_size`, IKCONFIG, Module.symvers, serta laporan ABI.
+2. Jalankan uji `fastboot boot` (bukan flash permanen) di firmware China yang tepat dengan recovery image siap.
 3. Validasi boot, 5G/radio, Wi-Fi, Bluetooth, camera, display, touchscreen, UFS, zram, charging, thermal, suspend/resume, dan semua modul stok.
 4. Jalankan benchmark berulang pada kondisi baterai, suhu awal, dan clock yang dicocokkan; bandingkan median serta tail latency dengan baseline.
 5. Promosikan patch hanya bila peningkatan melampaui variasi pengukuran dan tidak menimbulkan regresi stabilitas, temperatur, daya, atau kompatibilitas.
