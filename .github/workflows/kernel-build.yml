@@ -36,6 +36,24 @@ on:
         options:
           - none
           - thin
+  workflow_call:
+    inputs:
+      build_mode:
+        required: false
+        default: "gki_boot_only"
+        type: string
+      variant:
+        required: false
+        default: "perf"
+        type: string
+      root_variant:
+        required: false
+        default: "ksu_next"
+        type: string
+      lto_mode:
+        required: false
+        default: "none"
+        type: string
   push:
     branches:
       - main
@@ -53,7 +71,7 @@ on:
       - 'config/compatibility/kunzite-china-stock-abi.json.gz'
       - 'tests/test_build_pipeline.py'
       - 'tests/test_kernel_tree_import.py'
-      - 'patches/**'
+      - 'patches/common_kernel/**'
 
 permissions:
   contents: read
