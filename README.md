@@ -1,38 +1,43 @@
-# Karasu Kernel (`6.6.144-Karasu-烏.perfx`)
+# Karasu (烏)
 
-Independent Android GKI kernel for **Redmi Note 15 5G (`kunzite` / board `parrot`)** under **Mystivara**.
+Independent Android GKI kernel for **Redmi Note 15 5G (`kunzite` / board `parrot`)**, developed under **Mystivara**.
 
 Karasu is built on **AOSP `android15-6.6` LTS** (`6.6.144`, KMI generation `8`, 4 KiB page size) with a focus on measurable responsiveness, memory-reclaim efficiency, and power balance — while preserving 100% compatibility with stock Xiaomi/Qualcomm vendor modules. It also exposes an optional read-only sysfs capability interface for [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine), while remaining completely standalone.
 
-## Current Status
+---
 
-- **Target hardware (verified):**
-  - **Device:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`)
-  - **ROM:** HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`)
-  - **Active kernel:** **`6.6.144-Karasu-烏.perfx`** (`Karasu@Mystivara`, AOSP `android15-6.6` LTS @ `79b0613b1469`, GKI `boot.img` v4)
-  - **CI build variants (`root_variant`):**
-    - **`ksu_next`** (default): **KernelSU-Next `v3.4.2` built-in (GKI2)**
-    - **`vanilla`**: pure non-root GKI build
-- **Hardware & ABI verification:**
-  - **GKI ABI audit (`--gki-only`):** **13,828 / 13,828 `vmlinux` symbols matched (100%, 0 mismatches)** against 268 stock `/vendor_dlkm` modules.
-  - **Qualcomm ABL image-size gate:** `hdr_image_size = 35.75 MiB` (`< 36 MiB` limit), with `dm-verity` kept `enforcing` (stock `system_dlkm`, `vendor_dlkm`, `vendor_boot`, `init_boot`, and `vbmeta` untouched).
-  - **On-device boot:** booted cleanly on hardware with **450 modules loaded**, `tcp_bbr` + `fq` active, `wbt_mq=0`, `wq_power_efficient=1`, `rcu_lazy=1`, `ksu_builtin=1`, and `/sys/kernel/umbrella/{version,capabilities}` active.
-- **Other regions (`MIXM`, `IDXM`, etc.):** remain `reference_only` / `planned` until hardware-verified (fail-closed policy in [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
+## Overview & Status
 
-## Stock `6.6.118` vs Karasu `6.6.144` Comparison
+- **Target Device:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`)
+- **Verified ROM:** HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`)
+- **Kernel Release:** `6.6.144-Karasu-烏.perfx` (`Karasu@Mystivara`, AOSP `android15-6.6` LTS @ `79b0613b1469`)
+- **CI Build Variants (`root_variant`):**
+  - `ksu_next` *(default)*: **KernelSU-Next `v3.4.2`** built-in (GKI2)
+  - `vanilla`: pure non-root GKI build
+- **Hardware & ABI Verification:**
+  - **Stock Module ABI (`--gki-only`):** **13,828 / 13,828 `vmlinux` symbols matched (100%, 0 mismatches)** across 268 stock `/vendor_dlkm` modules.
+  - **Qualcomm ABL Size Gate:** `hdr_image_size = 35.75 MiB` (`< 36 MiB` limit), with `dm-verity` kept `enforcing` (stock `system_dlkm`, `vendor_dlkm`, `vendor_boot`, `init_boot`, and `vbmeta` untouched).
+  - **On-Device Verification:** booted cleanly on hardware with **450 modules loaded**, `bbr` + `fq` active, `wbt_mq=0`, `wq_power_efficient=1`, `rcu_lazy=1`, `ksu_builtin=1`, and `/sys/kernel/umbrella/{version,capabilities}` active.
+- **Other Regions (`MIXM`, `IDXM`, etc.):** remain `reference_only` / `planned` until hardware-verified (fail-closed policy in [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
 
-| Aspect | Stock Kernel (`6.6.118-android15-8`) | Karasu Kernel (`6.6.144-Karasu-烏.perfx`) |
+---
+
+## Stock `6.6.118` vs Karasu `6.6.144`
+
+| Aspect | Stock (`6.6.118-android15-8`) | Karasu (`6.6.144-Karasu-烏.perfx`) |
 | :--- | :--- | :--- |
 | **Linux Base** | `6.6.118` (GKI `android15-6.6`, KMI gen `8`, 4 KiB) | `6.6.144` LTS (AOSP `android15-6.6` @ `79b0613b1469`, KMI gen `8`, 4 KiB) |
-| **Build Identity** | Stock Xiaomi/Google build | `Karasu@Mystivara` (`gki_boot_only`) |
+| **Build Identity** | Stock Xiaomi / Google build | `Karasu@Mystivara` (`gki_boot_only`) |
 | **Stock Module ABI** | Baseline (`13,828` symbols) | **13,828 / 13,828 matched (100%, 0 mismatches)** |
 | **Module Trust & Verity** | Stock `CONFIG_MODULE_SIG_PROTECT` | Retains stock signing cert + `# CONFIG_MODULE_SIG_PROTECT is not set` (`dm-verity` enforcing) |
 | **Root Integration** | None | **KernelSU-Next `v3.4.2` built-in** (`ksu_next` default) or `vanilla` |
 | **TCP & Qdisc** | Stock default (`cubic`) | **`bbr`** + **`fq`** default |
-| **UFS Writeback Throttling** | `CONFIG_BLK_WBT_MQ` enabled | **Disabled (`wbt_mq=0`)** — vendor `cpq` handles UFS QoS (A/B matched-clock: `-5.37%` write, `-9.39%` read, `-15.44%` rand4k p95) |
+| **UFS Writeback Throttling** | `CONFIG_BLK_WBT_MQ` enabled | **Disabled (`wbt_mq=0`)** — vendor `cpq` handles UFS QoS (`-5.37%` write, `-9.39%` read, `-15.44%` rand4k p95 in matched-clock A/B) |
 | **Power & RCU** | Stock defaults | `WQ_POWER_EFFICIENT_DEFAULT=y`, `RCU_NOCB_CPU_DEFAULT_ALL=y`, `RCU_LAZY` active |
-| **Memory Management (MM)** | Stock `6.6.118` MM | Backported KMI-safe `.c`-only MM improvements: ratelimited `memcg` stats flush in reclaim, `compaction` target-order limit, and `zsmalloc` handle-size class lookup |
+| **Memory Management** | Stock `6.6.118` MM | KMI-safe `.c`-only backports: ratelimited `memcg` stats flush in reclaim, `compaction` target-order limit, `zsmalloc` handle-size class lookup |
 | **Runtime Telemetry** | None | Read-only `/sys/kernel/umbrella/{version,capabilities}` (CoreFlow v1 contract) |
+
+---
 
 ## Repository Structure
 
@@ -54,6 +59,8 @@ Umbrella-Project/
 
 Karasu uses a **GKI boot-only** strategy (replacing only the `Image` inside `boot.img` v4 while keeping stock `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, and `dtbo` untouched) so all proprietary Qualcomm/Xiaomi drivers remain intact.
 
+---
+
 ## Local Validation
 
 ```sh
@@ -65,8 +72,21 @@ python3 tools/validate_regions.py
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
+---
+
+## Documentation, Community & Support
+
+Full documentation, release notes, and guides are available on the official **Mystivara** website:
+
+- **Official Website & Docs:** [Mystivara](https://mystivara.com)
+- **GitHub:** [mystivara-creator](https://github.com/mystivara-creator)
+- **Social Media:** [Telegram](https://t.me/mystivara) · [X / Twitter](https://x.com/mystivara) · [Instagram](https://instagram.com/mystivara)
+- **Support Development:** [Sociabuzz](https://sociabuzz.com/mystivara/tribe)
+
+---
+
 ## Safety & Licensing
 
 Always back up stock partitions (`boot`, `init_boot`, `vendor_boot`, `dtbo`) and test via `fastboot boot` before flashing permanently. All upstream code retains its original licenses and attribution.
 
-Karasu Kernel (Mystivara) is an independent project and is not affiliated with Xiaomi or Google.
+Karasu (烏) by Mystivara is an independent project and is not affiliated with Xiaomi or Google.
