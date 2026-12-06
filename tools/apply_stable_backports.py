@@ -114,10 +114,11 @@ def main() -> int:
             print("Audit-only mode: rerun with --apply to modify this tree.")
         return 0
 
-    if (major, minor) == (6, 12):
-        minimum = CONFIG["targets"]["6.12.y"]["minimum_sublevel"]
+    if (major, minor) in ((6, 12), (6, 18)):
+        line = f"{major}.{minor}.y"
+        minimum = CONFIG["targets"][line]["minimum_sublevel"]
         if sublevel < minimum:
-            raise ValueError(f"6.12.y native baseline requires >= 6.12.{minimum}, got 6.12.{sublevel}")
+            raise ValueError(f"{line} native baseline requires >= {line[:-1]}{minimum}, got {major}.{minor}.{sublevel}")
         required = (
             "memcg_ratelimited_reclaim_flush",
             "compaction_target_order_limit",
@@ -129,7 +130,7 @@ def main() -> int:
                 "Expected upstream-native 6.12 implementation missing: "
                 + ", ".join(missing) + "; inspect source history before backporting"
             )
-        print("Linux 6.12.y: all three MM changes are upstream-native; no patch required.")
+        print(f"Linux {line}: all three MM changes are upstream-native; no patch required.")
         return 0
 
     raise ValueError(
