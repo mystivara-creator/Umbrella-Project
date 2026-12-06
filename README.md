@@ -1,24 +1,41 @@
+<div align="center">
+
 # Karasu (烏)
 
-Independent Android GKI kernel for **Redmi Note 15 5G (`kunzite` / board `parrot`)**, developed under **Mystivara**.
+**Independent Android GKI Kernel for Redmi Note 15 5G (`kunzite` / `parrot`)**
+Built under **Mystivara** — focused on measurable responsiveness, clean memory reclaim, and 100% stock vendor-module compatibility.
 
-Karasu is built on **AOSP `android15-6.6` LTS** (`6.6.144`, KMI generation `8`, 4 KiB page size) with a focus on measurable responsiveness, memory-reclaim efficiency, and power balance — while preserving 100% compatibility with stock Xiaomi/Qualcomm vendor modules. It also exposes an optional read-only sysfs capability interface for [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine), while remaining completely standalone.
+<p>
+  <img src="https://img.shields.io/badge/Kernel-6.6.144--Karasu--%E7%83%8F.perfx-111827?style=flat-square&logo=linux&logoColor=white" alt="Kernel Release">
+  <img src="https://img.shields.io/badge/GKI-android15--6.6%20%7C%20KMI%20Gen%208-2563EB?style=flat-square&logo=android&logoColor=white" alt="GKI KMI Gen 8">
+  <img src="https://img.shields.io/badge/Stock%20ABI-13%2C828%2F13%2C828%20(100%25)-16A34A?style=flat-square" alt="Stock ABI 100%">
+  <img src="https://img.shields.io/badge/ABL%20Size-35.75%20MiB%20%3C%2036%20MiB-0EA5E9?style=flat-square" alt="ABL Image Size">
+  <img src="https://img.shields.io/badge/Root-KernelSU--Next%20v3.4.2%20%7C%20Vanilla-7C3AED?style=flat-square" alt="KernelSU-Next or Vanilla">
+</p>
+
+</div>
 
 ---
 
-## Overview & Status
+## About
 
-- **Target Device:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`)
-- **Verified ROM:** HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`)
-- **Kernel Release:** `6.6.144-Karasu-烏.perfx` (`Karasu@Mystivara`, AOSP `android15-6.6` LTS @ `79b0613b1469`)
-- **CI Build Variants (`root_variant`):**
-  - `ksu_next` *(default)*: **KernelSU-Next `v3.4.2`** built-in (GKI2)
-  - `vanilla`: pure non-root GKI build
-- **Hardware & ABI Verification:**
-  - **Stock Module ABI (`--gki-only`):** **13,828 / 13,828 `vmlinux` symbols matched (100%, 0 mismatches)** across 268 stock `/vendor_dlkm` modules.
-  - **Qualcomm ABL Size Gate:** `hdr_image_size = 35.75 MiB` (`< 36 MiB` limit), with `dm-verity` kept `enforcing` (stock `system_dlkm`, `vendor_dlkm`, `vendor_boot`, `init_boot`, and `vbmeta` untouched).
-  - **On-Device Verification:** booted cleanly on hardware with **450 modules loaded**, `bbr` + `fq` active, `wbt_mq=0`, `wq_power_efficient=1`, `rcu_lazy=1`, `ksu_builtin=1`, and `/sys/kernel/umbrella/{version,capabilities}` active.
-- **Other Regions (`MIXM`, `IDXM`, etc.):** remain `reference_only` / `planned` until hardware-verified (fail-closed policy in [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
+**Karasu (烏)** is a GKI **boot-only** Android kernel built from pinned **AOSP `android15-6.6` LTS** sources (`6.6.144` @ `79b0613b1469`, 4 KiB page size). By replacing only the ARM64 `Image` inside `boot.img` v4 — while leaving stock `vendor_dlkm`, `system_dlkm`, `vendor_boot`, `init_boot`, `dtbo`, and `vbmeta` untouched — Karasu keeps all proprietary Qualcomm and Xiaomi drivers intact with `dm-verity` enforcing.
+
+It also provides an optional, strictly read-only sysfs interface (`/sys/kernel/umbrella/{version,capabilities}`) for runtime discovery by [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine), while remaining completely standalone.
+
+---
+
+## Verified Hardware & Build Status
+
+| Field | Details |
+| :--- | :--- |
+| **Device** | Redmi Note 15 5G (`25098RA98G`, codename `kunzite`, board `parrot`) |
+| **Verified ROM** | HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`) |
+| **Kernel Release** | `6.6.144-Karasu-烏.perfx` (`Karasu@Mystivara`) |
+| **CI Build Variants** | `ksu_next` *(default — KernelSU-Next `v3.4.2` built-in, GKI2)* · `vanilla` *(non-root)* |
+| **ABI Compatibility** | **13,828 / 13,828** stock `/vendor_dlkm` `vmlinux` symbols matched (**100%**, 0 mismatches) |
+| **Boot Verification** | Hardware-booted cleanly with **450 modules loaded**, `hdr_image_size = 35.75 MiB < 36 MiB`, `dm-verity` enforcing |
+| **Other Regions** | `MIXM`, `IDXM`, `EUXM`, `INXM`, `TWXM`, `RUXM` remain `reference_only` / `planned` until hardware-verified ([MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)) |
 
 ---
 
@@ -26,42 +43,50 @@ Karasu is built on **AOSP `android15-6.6` LTS** (`6.6.144`, KMI generation `8`, 
 
 | Aspect | Stock (`6.6.118-android15-8`) | Karasu (`6.6.144-Karasu-烏.perfx`) |
 | :--- | :--- | :--- |
-| **Linux Base** | `6.6.118` (GKI `android15-6.6`, KMI gen `8`, 4 KiB) | `6.6.144` LTS (AOSP `android15-6.6` @ `79b0613b1469`, KMI gen `8`, 4 KiB) |
-| **Build Identity** | Stock Xiaomi / Google build | `Karasu@Mystivara` (`gki_boot_only`) |
-| **Stock Module ABI** | Baseline (`13,828` symbols) | **13,828 / 13,828 matched (100%, 0 mismatches)** |
-| **Module Trust & Verity** | Stock `CONFIG_MODULE_SIG_PROTECT` | Retains stock signing cert + `# CONFIG_MODULE_SIG_PROTECT is not set` (`dm-verity` enforcing) |
-| **Root Integration** | None | **KernelSU-Next `v3.4.2` built-in** (`ksu_next` default) or `vanilla` |
-| **TCP & Qdisc** | Stock default (`cubic`) | **`bbr`** + **`fq`** default |
-| **UFS Writeback Throttling** | `CONFIG_BLK_WBT_MQ` enabled | **Disabled (`wbt_mq=0`)** — vendor `cpq` handles UFS QoS (`-5.37%` write, `-9.39%` read, `-15.44%` rand4k p95 in matched-clock A/B) |
+| **Linux LTS Base** | `6.6.118` (`android15-6.6`, KMI gen `8`, 4 KiB) | `6.6.144` LTS (`android15-6.6` @ `79b0613b1469`, KMI gen `8`, 4 KiB) |
+| **Build Identity** | Stock Xiaomi / Google | `Karasu@Mystivara` (`gki_boot_only`, `lto=none`) |
+| **Stock Module ABI** | Stock baseline (`13,828` symbols) | **13,828 / 13,828 matched (100%, 0 mismatches)** |
+| **Module Trust & Verity** | Stock `CONFIG_MODULE_SIG_PROTECT` | Retains stock signing certificate + `# CONFIG_MODULE_SIG_PROTECT is not set` (`dm-verity` enforcing) |
+| **Root Support** | None | **KernelSU-Next `v3.4.2` built-in** (`ksu_next`) or `vanilla` |
+| **Network Stack** | Default `cubic` | **`bbr`** congestion control + **`fq`** default qdisc |
+| **UFS Writeback Throttling** | `CONFIG_BLK_WBT_MQ` enabled | **Disabled (`wbt_mq=0`)** — lets vendor `cpq` handle UFS QoS (`-5.37%` write, `-9.39%` read, `-15.44%` rand4k p95 in matched-clock A/B) |
 | **Power & RCU** | Stock defaults | `WQ_POWER_EFFICIENT_DEFAULT=y`, `RCU_NOCB_CPU_DEFAULT_ALL=y`, `RCU_LAZY` active |
-| **Memory Management** | Stock `6.6.118` MM | KMI-safe `.c`-only backports: ratelimited `memcg` stats flush in reclaim, `compaction` target-order limit, `zsmalloc` handle-size class lookup |
-| **Runtime Telemetry** | None | Read-only `/sys/kernel/umbrella/{version,capabilities}` (CoreFlow v1 contract) |
+| **Memory Management (MM)** | Stock `6.6.118` MM | KMI-safe `.c`-only backports: ratelimited `memcg` stats flush in reclaim, `compaction` target-order limit, `zsmalloc` handle-size class lookup |
+| **CoreFlow Telemetry** | None | Read-only `/sys/kernel/umbrella/{version,capabilities}` (v1 contract) |
 
 ---
 
-## Repository Structure
+## Safe Device Testing
 
-```text
-Umbrella-Project/
-├── config/
-│   ├── backports/        Stable MM backport target matrix (6.6.y, 6.12.y, 6.18.y)
-│   ├── compatibility/    Stock module ABI baseline & fail-closed region matrix
-│   ├── devices/          Device identity manifests (kunzite-china, kunzite-global)
-│   ├── kernel/           GKI defconfig fragment (umbrella-gki.fragment)
-│   └── sources/          SHA-1 pinned AOSP GKI & MiCode Kleaf sources
-├── docs/                 Architecture, roadmap, benchmarks, and policy records
-├── interfaces/           Optional Karasu <-> CoreFlow capability contract
-├── patches/              KMI-safe common_kernel & stable linux-6.6.y patch series
-├── tools/                Source audit, ABI verifier, boot v4 repacker, and benchmark tools
-├── tests/                Unit tests for pipeline, manifests, ABI audit, and boot repacker
-└── .github/workflows/    CI metadata validation, stable backport verification, and Kleaf ARM64 build
+Always back up your stock `boot` partition first and test via `fastboot boot` before flashing permanently:
+
+```sh
+# 1. Repack stock boot.img (v4) with the verified ARM64 Image from CI
+python3 tools/repack_gki_boot_v4.py \
+  --stock-boot boot_stock.img \
+  --kernel-image Image \
+  --output boot-karasu.img
+
+# 2. Boot temporarily (hard-reboot restores stock boot if anything goes wrong)
+adb reboot bootloader
+fastboot boot boot-karasu.img
 ```
 
-Karasu uses a **GKI boot-only** strategy (replacing only the `Image` inside `boot.img` v4 while keeping stock `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, and `dtbo` untouched) so all proprietary Qualcomm/Xiaomi drivers remain intact.
-
 ---
 
-## Local Validation
+## Repository Structure & Validation
+
+```text
+├── config/               Device manifests, SHA-1 source pins, GKI fragment, ABI & region matrices
+├── docs/                 Architecture, roadmap, ThinLTO record, stable backports, and baselines
+├── interfaces/           Read-only Karasu <-> CoreFlow v1 capability contract
+├── patches/              KMI-safe common_kernel & upstream stable linux-6.6.y patch series
+├── tools/                Source audit, ABI verifier, boot v4 repacker, and benchmark scripts
+├── tests/                Regression test suite (pipeline, ABI, contract, backports, boot repacker)
+└── .github/workflows/    Scoped CI gates and reproducible Kleaf ARM64 build pipeline
+```
+
+Run all local validation gates and unit tests:
 
 ```sh
 python3 tools/validate_foundation.py
@@ -76,15 +101,15 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 ## Documentation, Community & Support
 
-Full documentation, release notes, and ecosystem guides are available on the official **Mystivara** website.
+Complete documentation, release notes, and ecosystem guides are hosted on the official **Mystivara** website.
 
-<p align="left">
+<p align="center">
   <a href="https://mystivara-creator.github.io/"><img src="https://img.shields.io/badge/Website-Mystivara-111827?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Mystivara Website"></a>
   <a href="https://t.me/VaraProjects"><img src="https://img.shields.io/badge/Telegram-Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Channel"></a>
   <a href="https://t.me/VaraProjectsDiscussion"><img src="https://img.shields.io/badge/Telegram-Group-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Group"></a>
   <a href="https://sociabuzz.com/hylentzzbroo"><img src="https://img.shields.io/badge/Support-SociaBuzz-16A34A?style=for-the-badge&logo=buymeacoffee&logoColor=white" alt="SociaBuzz"></a>
 </p>
-<p align="left">
+<p align="center">
   <a href="https://github.com/mystivara-creator"><img src="https://img.shields.io/badge/GitHub-mystivara--creator-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"></a>
   <a href="https://youtube.com/@mystivara1"><img src="https://img.shields.io/badge/YouTube-@mystivara1-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube @mystivara1"></a>
   <a href="https://youtube.com/@hylentzz"><img src="https://img.shields.io/badge/YouTube-@hylentzz-CC0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube @hylentzz"></a>
@@ -94,8 +119,8 @@ Full documentation, release notes, and ecosystem guides are available on the off
 
 ---
 
-## Safety & Licensing
+## Disclaimer & Licensing
 
-Always back up stock partitions (`boot`, `init_boot`, `vendor_boot`, `dtbo`) and test via `fastboot boot` before flashing permanently. All upstream code retains its original licenses and attribution.
+Always back up stock partitions (`boot`, `init_boot`, `vendor_boot`, `dtbo`) before testing. All upstream kernel and tooling code retains its original licenses and attribution.
 
-Karasu (烏) by Mystivara is an independent project and is not affiliated with Xiaomi or Google.
+**Karasu (烏)** by **Mystivara** is an independent, non-commercial project and is not affiliated with Xiaomi Corp. or Google LLC.
