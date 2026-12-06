@@ -23,8 +23,8 @@ The current source branch contains the F3 Iteration 5–7 patch stack. Iteration
 ## Reproduce a paired comparison
 
 ```sh
-python3 tools/compare_baselines.py \\
-  --before docs/baselines/kunzite-china-f3-iter4-ab-wbt2000.json \\
+python3 tools/compare_baselines.py \
+  --before docs/baselines/kunzite-china-f3-iter4-ab-wbt2000.json \
   --after docs/baselines/kunzite-china-f3-iter4-ab-wbt0.json
 ```
 

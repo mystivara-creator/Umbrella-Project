@@ -1,0 +1,41 @@
+From 90a6f2a8f4423ff4ae17396c7933983926d9e655 Mon Sep 17 00:00:00 2001
+From: Shakeel Butt <shakeel.butt@linux.dev>
+Date: Tue, 13 Aug 2024 14:47:28 -0700
+Subject: [PATCH 1/2] mm/vmscan: use ratelimited memcg stats flush in reclaim
+
+Umbrella stable backport for Linux 6.6.y >= 6.6.163.
+Validated against upstream stable v6.6.164.
+
+Upstream commit:
+  90a6f2a8f4423ff4ae17396c7933983926d9e655
+  https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=90a6f2a8f4423ff4ae17396c7933983926d9e655
+
+The ratelimited helper is already present in 6.6.y. Replace the synchronous
+flush in prepare_scan_count() with the existing rate-limited API. This is
+a .c-only change; no public headers, structures, Kconfig, or exports.
+
+---
+ mm/vmscan.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/mm/vmscan.c b/mm/vmscan.c
+--- a/mm/vmscan.c
++++ b/mm/vmscan.c
+@@ -2910,11 +2910,12 @@ static void prepare_scan_count(pg_data_t *pgdat, struct scan_control *sc)
+ 	target_lruvec = mem_cgroup_lruvec(sc->target_mem_cgroup, pgdat);
+ 
+ 	/*
+-	 * Flush the memory cgroup stats, so that we read accurate per-memcg
+-	 * lruvec stats for heuristics.
++	 * Flush the memory cgroup stats in rate-limited way as we don't need
++	 * most accurate stats here. We may switch to regular stats flushing
++	 * in the future once it is cheap enough.
+ 	 */
+-	mem_cgroup_flush_stats(sc->target_mem_cgroup);
++	mem_cgroup_flush_stats_ratelimited(sc->target_mem_cgroup);
+ 
+ 	/*
+ 	 * Determine the scan balance between anon and file LRUs.
+ 	 */
+-- 
+2.47.1

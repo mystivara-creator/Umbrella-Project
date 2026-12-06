@@ -1,0 +1,84 @@
+name: Stable MM backport verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'patches/stable/**'
+      - 'config/backports/**'
+      - 'tools/apply_stable_backports.py'
+      - 'tests/test_stable_backports.py'
+      - '.github/workflows/stable-backport.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'patches/stable/**'
+      - 'config/backports/**'
+      - 'tools/apply_stable_backports.py'
+      - 'tests/test_stable_backports.py'
+      - '.github/workflows/stable-backport.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable-backport-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stable-source:
+    name: Verify ${{ matrix.tag }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: v6.6.163
+            apply: true
+          - tag: v6.6.164
+            apply: true
+          - tag: v6.12.121
+            apply: false
+          - tag: v6.18.67
+            apply: false
+
+    steps:
+      - name: Checkout Umbrella
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch only MM source files from stable tag
+        env:
+          TAG: ${{ matrix.tag }}
+        run: |
+          set -euo pipefail
+          TREE="$RUNNER_TEMP/linux-$TAG"
+          mkdir -p "$TREE/mm"
+          for path in Makefile mm/vmscan.c mm/memcontrol.c mm/compaction.c mm/zsmalloc.c; do
+            mkdir -p "$TREE/$(dirname "$path")"
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://raw.githubusercontent.com/gregkh/linux/$TAG/$path" \
+              -o "$TREE/$path"
+          done
+          echo "KERNEL_TREE=$TREE" >> "$GITHUB_ENV"
+
+      - name: Audit stable source before mutation
+        run: python3 tools/apply_stable_backports.py --kernel-tree "$KERNEL_TREE"
+
+      - name: Apply missing 6.6.y backports
+        if: ${{ matrix.apply }}
+        run: |
+          python3 tools/apply_stable_backports.py --kernel-tree "$KERNEL_TREE" --apply
+          python3 tools/apply_stable_backports.py --kernel-tree "$KERNEL_TREE"
+
+      - name: Verify upstream-native 6.12 / 6.18
+        if: ${{ !matrix.apply }}
+        run: python3 tools/apply_stable_backports.py --kernel-tree "$KERNEL_TREE"
+
+      - name: Run repository regression tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
