@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Umbrella-CoreFlow v1 capability contract and KMI-safety of its GKI patch.
-
-Fail-closed: enforces zero KMI/Kconfig/export regressions and read-only sysfs semantics.
-Does not claim hardware boot verification or flash approval.
-"""
+"""Validate Umbrella-CoreFlow v1 contract, KMI safety and stock-module policy."""
 import json
 import re
 import sys
@@ -12,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = ROOT / "interfaces/coreflow-capabilities.v1.json"
 PATCH_PATH = ROOT / "patches/common_kernel/0002-umbrella-coreflow-capabilities-sysfs.patch"
+KERNEL_CONFIG_PATH = ROOT / "config/kernel/umbrella-gki.fragment"
 
 FORBIDDEN_PATCH_PATH_PREFIXES = (
     "include/",
@@ -28,7 +25,9 @@ FORBIDDEN_PATCH_TOKENS = (
 )
 
 
-def validate_contract_and_patch(contract: dict, patch_text: str) -> None:
+def validate_contract_and_patch(
+    contract: dict, patch_text: str, kernel_config_text: str
+) -> None:
     if contract.get("schema_version") != 1:
         raise ValueError("Expected coreflow-capabilities schema_version == 1")
 
@@ -50,9 +49,27 @@ def validate_contract_and_patch(contract: dict, patch_text: str) -> None:
         or kmi.get("modifies_gki_defconfig") is not False
         or kmi.get("modifies_public_headers") is not False
         or kmi.get("exports_added") != 0
-        or kmi.get("module_sig_protect_retained") is not True
     ):
         raise ValueError("CoreFlow capability contract violates KMI-safety invariants")
+
+    compatibility = contract.get("compatibility_invariants", {})
+    if (
+        compatibility.get("module_sig_protect_policy")
+        != "disabled_for_stock_vendor_module_compatibility"
+        or compatibility.get("patch_preserves_module_sig_protect_policy") is not True
+        or compatibility.get("kernel_config_fragment") != "config/kernel/umbrella-gki.fragment"
+    ):
+        raise ValueError("CoreFlow contract does not preserve the stock vendor-module trust policy")
+
+    disabled_marker = "# CONFIG_MODULE_SIG_PROTECT is not set"
+    if not re.search(r"(?m)^# CONFIG_MODULE_SIG_PROTECT is not set\s*$", kernel_config_text):
+        raise ValueError(
+            "Kernel config must explicitly disable CONFIG_MODULE_SIG_PROTECT for the stock vendor-module policy"
+        )
+    if re.search(r"(?m)^CONFIG_MODULE_SIG_PROTECT=y\s*$", kernel_config_text):
+        raise ValueError("Conflicting CONFIG_MODULE_SIG_PROTECT=y in kernel config")
+    if disabled_marker not in kernel_config_text:
+        raise ValueError("Explicit stock vendor-module trust policy marker is missing")
 
     safety = contract.get("safety", {})
     if (
@@ -74,6 +91,8 @@ def validate_contract_and_patch(contract: dict, patch_text: str) -> None:
     for path in touched_paths:
         if path.startswith(FORBIDDEN_PATCH_PATH_PREFIXES):
             raise ValueError(f"KMI-safety violation: patch touches forbidden path {path}")
+        if path == "config/kernel/umbrella-gki.fragment":
+            raise ValueError("CoreFlow source patch must not change the stock vendor-module trust config")
 
     added_lines = [
         line[1:]
@@ -84,6 +103,8 @@ def validate_contract_and_patch(contract: dict, patch_text: str) -> None:
     for token in FORBIDDEN_PATCH_TOKENS:
         if token in added_blob:
             raise ValueError(f"KMI/read-only safety violation: patch contains {token}")
+    if "CONFIG_MODULE_SIG_PROTECT" in added_blob:
+        raise ValueError("CoreFlow source patch must not mutate module signature policy")
 
     contract_keys: set[str] = set()
     for cap in gki_caps:
@@ -110,12 +131,13 @@ def validate_contract_and_patch(contract: dict, patch_text: str) -> None:
 def main() -> None:
     contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
     patch_text = PATCH_PATH.read_text(encoding="utf-8")
-    validate_contract_and_patch(contract, patch_text)
+    kernel_config_text = KERNEL_CONFIG_PATH.read_text(encoding="utf-8")
+    validate_contract_and_patch(contract, patch_text, kernel_config_text)
     print(
         "Umbrella-CoreFlow v1 contract & KMI-safe patch: PASS "
         f"({len(contract['gki_capabilities'])} GKI keys, "
         f"{len(contract.get('vendor_runtime_discovery', []))} vendor discovery entries; "
-        "hardware boot & flash NOT approved)"
+        "stock vendor-module policy consistent; hardware boot & flash NOT approved)"
     )
 
 
