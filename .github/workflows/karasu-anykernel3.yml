@@ -1,0 +1,153 @@
+name: Karasu Package — AnyKernel3 ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      root_variant:
+        description: "Kernel variant to package into AnyKernel3 ZIP"
+        required: true
+        default: "ksu_next"
+        type: choice
+        options:
+          - ksu_next
+          - vanilla
+      source_run_id:
+        description: "Optional GitHub Actions run ID containing the built Image (leave empty to use the latest successful build)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: karasu-anykernel3-${{ github.ref }}-${{ inputs.root_variant }}
+  cancel-in-progress: true
+
+jobs:
+  package-ak3:
+    name: Package AnyKernel3 ZIP (${{ inputs.root_variant }})
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AK3_SHA: "41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
+      ROOT_VARIANT: ${{ inputs.root_variant }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve and download verified kernel Image artifact
+        id: fetch_image
+        run: |
+          set -euo pipefail
+          DL_DIR="$RUNNER_TEMP/kernel-artifact"
+          mkdir -p "$DL_DIR"
+
+          ARTIFACT_PREFIX="umbrella-kunzite-gki_boot_only-${ROOT_VARIANT}-"
+          if [ -n "$SOURCE_RUN_ID" ]; then
+            RUN_ID="$SOURCE_RUN_ID"
+            ARTIFACT_NAME="$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts" \
+              --jq ".artifacts[] | select(.expired == false and (.name | startswith(\"${ARTIFACT_PREFIX}\"))) | .name" | head -n 1)"
+          else
+            FOUND="$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+              --jq ".artifacts[] | select(.expired == false and (.name | startswith(\"${ARTIFACT_PREFIX}\"))) | \"\(.workflow_run.id) \(.name)\"" | head -n 1)"
+            RUN_ID="$(printf '%s' "$FOUND" | awk '{print $1}')"
+            ARTIFACT_NAME="$(printf '%s' "$FOUND" | awk '{print $2}')"
+          fi
+
+          if [ -z "${RUN_ID:-}" ] || [ -z "${ARTIFACT_NAME:-}" ]; then
+            echo "FATAL: No non-expired artifact matching '${ARTIFACT_PREFIX}*' found. Run 'Karasu Build — KSU-Next Built-in' or 'Karasu Build — Vanilla' first." >&2
+            exit 1
+          fi
+
+          echo "Downloading artifact '${ARTIFACT_NAME}' from run ${RUN_ID}..."
+          gh run download "$RUN_ID" --name "$ARTIFACT_NAME" --dir "$DL_DIR"
+          test -f "$DL_DIR/Image"
+
+          SRC_SHA="${ARTIFACT_NAME#${ARTIFACT_PREFIX}}"
+          SHORT_SHA="${SRC_SHA:0:7}"
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "image_path=${DL_DIR}/Image" >> "$GITHUB_OUTPUT"
+
+      - name: Verify ARM64 Image header & Qualcomm ABL < 36 MiB limit
+        run: |
+          python3 - "${{ steps.fetch_image.outputs.image_path }}" <<'PYEOF'
+          import pathlib, struct, sys
+          b = pathlib.Path(sys.argv[1]).read_bytes()
+          assert len(b) >= 64 and b[0x38:0x3C] == b"ARMd", "Not an uncompressed ARM64 Image"
+          _, img_size, _ = struct.unpack_from("<QQQ", b, 8)
+          print(f"Verified ARM64 Image: file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB")
+          assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
+          assert "6.6.144-Karasu-烏.perfx".encode("utf-8") in b, "Missing Karasu release banner in Image"
+          PYEOF
+
+      - name: Assemble SHA-pinned AnyKernel3 flashable ZIP (kunzite GKI boot-only)
+        id: build_ak3
+        run: |
+          set -euo pipefail
+          AK3_DIR="$RUNNER_TEMP/AnyKernel3"
+          OUT_DIR="$RUNNER_TEMP/ak3-out"
+          rm -rf "$AK3_DIR" "$OUT_DIR"
+          mkdir -p "$AK3_DIR" "$OUT_DIR"
+
+          git -C "$AK3_DIR" init -q
+          git -C "$AK3_DIR" fetch --depth=1 https://github.com/osm0sis/AnyKernel3.git "$AK3_SHA"
+          git -C "$AK3_DIR" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$AK3_DIR" rev-parse HEAD)" = "$AK3_SHA"
+          rm -rf "$AK3_DIR/.git" "$AK3_DIR/.github" "$AK3_DIR/README.md" "$AK3_DIR/modules" "$AK3_DIR/patch" "$AK3_DIR/ramdisk"
+
+          cp -f "${{ steps.fetch_image.outputs.image_path }}" "$AK3_DIR/Image"
+
+          cat > "$AK3_DIR/anykernel.sh" <<'EOF'
+          ### AnyKernel3 Ramdisk Mod Script — Karasu (烏) by Mystivara
+          ### Target: Redmi Note 15 5G (kunzite / parrot), GKI boot-only (boot.img v4)
+
+          properties() { '
+          kernel.string=Karasu (烏) by Mystivara
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=kunzite
+          device.name2=
+          device.name3=
+          device.name4=
+          device.name5=
+          supported.versions=
+          supported.patchlevels=
+          supported.vendorpatchlevels=
+          '; } # end properties
+
+          BLOCK=boot;
+          IS_SLOT_DEVICE=auto;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          . tools/ak3-core.sh;
+
+          # GKI boot-only: replace only the ARM64 Image without unpacking/repacking init_boot ramdisk
+          split_boot;
+          flash_boot;
+          EOF
+
+          ZIP_NAME="Karasu-6.6.144-kunzite-${ROOT_VARIANT}-AK3-${{ steps.fetch_image.outputs.short_sha }}.zip"
+          (cd "$AK3_DIR" && zip -r9 "$OUT_DIR/$ZIP_NAME" . -x '*.git*')
+          (cd "$OUT_DIR" && sha256sum "$ZIP_NAME" > SHA256SUMS.txt)
+          cat "$OUT_DIR/SHA256SUMS.txt"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "out_dir=${OUT_DIR}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload AnyKernel3 ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: karasu-kunzite-${{ inputs.root_variant }}-ak3-${{ steps.fetch_image.outputs.short_sha }}
+          path: |
+            ${{ steps.build_ak3.outputs.out_dir }}/*.zip
+            ${{ steps.build_ak3.outputs.out_dir }}/SHA256SUMS.txt
+          retention-days: 14
+          if-no-files-found: error

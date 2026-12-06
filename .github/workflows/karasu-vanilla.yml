@@ -1,0 +1,17 @@
+name: Karasu Build — Vanilla
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-vanilla:
+    name: Build Karasu (Vanilla)
+    uses: ./.github/workflows/kernel-build.yml
+    with:
+      build_mode: gki_boot_only
+      variant: perf
+      root_variant: vanilla
+      lto_mode: none

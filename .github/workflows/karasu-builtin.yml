@@ -1,0 +1,17 @@
+name: Karasu Build — KSU-Next Built-in
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ksu-next:
+    name: Build Karasu (KSU-Next Built-in)
+    uses: ./.github/workflows/kernel-build.yml
+    with:
+      build_mode: gki_boot_only
+      variant: perf
+      root_variant: ksu_next
+      lto_mode: none
