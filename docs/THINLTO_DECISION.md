@@ -10,7 +10,7 @@ Keep `lto_mode=none` as the default for the kunzite GKI boot-only artifact. Keep
 
 - A previous ThinLTO build measured `hdr_image_size = 36.81 MiB` and failed the 36 MiB ABL gate. The revert commit is `a3676bfd6f5dc465590f50ceeee6dd964ca0d2f9` and records CI run `47522136570`.
 - The workflow was subsequently changed back to `lto_mode=none` by default. This is the correct fail-safe default.
-- An experiment branch tried `CONFIG_KALLSYMS_ALL=n` to omit non-function data symbols while retaining function backtraces. The experiment commit `c71da8dc1944254c3589b81a8fdc794b04a7a430` has no associated build workflow result in the repository at the time of this review. It is not yet evidence that ThinLTO now fits.
+- An experiment branch (`f3-iter5-thinlto-kallsyms`, commit `c71da8dc1944254c3589b81a8fdc794b04a7a430`) tried `CONFIG_KALLSYMS_ALL=n` to omit non-function data symbols while retaining function backtraces. CI run `47527519017` (`lto=thin`, `ksu_next`) passed the build gates (`hdr_image_size = 35.75 MiB < 36 MiB`, `13,828/13,828` stock GKI ABI matched), but it has not been hardware-booted, A/B benchmarked, or evaluated for crash-triage regressions, so `lto_mode=none` remains the default.
 - The earlier Machine Outliner / ICF experiments are not accepted as a proven fix. They were reverted after the measured oversize build; do not silently restore them.
 
 ## What ThinLTO can and cannot do
