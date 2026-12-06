@@ -1,65 +1,72 @@
-# Umbrella Project
+# Karasu Kernel (`6.6.144-Karasu-烏.perfx`)
 
-Kernel Android independen untuk **Redmi Note 15 5G (`kunzite` / board `parrot`)**.
+Independent Android GKI kernel for **Redmi Note 15 5G (`kunzite` / board `parrot`)** under **Mystivara**.
 
-Proyek ini aku bangun di bawah **Mystivara** sebagai kernel berbasis GKI (`android15-6.6`, KMI gen `8`, 4 KiB) yang fokus ke stabilitas, responsivitas yang benar-benar bisa diukur, dan efisiensi daya — tanpa mengorbankan kompatibilitas modul stok Xiaomi/Qualcomm. Nantinya juga akan mendukung integrasi opsional dengan [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine), tapi keduanya tetap bisa berdiri sendiri.
+Karasu is built on **AOSP `android15-6.6` LTS** (`6.6.144`, KMI generation `8`, 4 KiB page size) with a focus on measurable responsiveness, memory-reclaim efficiency, and power balance — while preserving 100% compatibility with stock Xiaomi/Qualcomm vendor modules. It also exposes an optional read-only sysfs capability interface for [CoreFlow Engine](https://github.com/mystivara-creator/CoreFlow-Engine), while remaining completely standalone.
 
-## Status Saat Ini
+## Current Status
 
-- **Target aktif terverifikasi di hardware (Milestone F1–F3 & F4 v1):**
+- **Target hardware (verified):**
   - **Device:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`)
   - **ROM:** HyperOS 4 China (`OS4.0.2.0.XPQCNXM`, Android 17 / `CP2A.260605.016`)
-  - **Kernel aktif:** **`6.6.144-Umbrella-Mystivara`** (`(Umbrella@Mystivara)`, AOSP `android15-6.6` LTS @ `79b0613b1469`, GKI `boot.img` v4)
-  - **Varian build di CI (`root_variant`):**
-    - **`ksu_next`** (default): **KernelSU-Next `v3.4.2` BUILT-IN (GKI2)**, Hook mode `Tracepoint`
-    - **`vanilla`**: murni tanpa root built-in
-  - **Bukti verifikasi hardware:**
-    - Audit ABI GKI (`--gki-only`) terhadap 268 modul `/vendor_dlkm` stok: **13.828 / 13.828 symbol `vmlinux` cocok (100%, 0 mismatch)**.
-    - Ukuran RAM kernel terjaga di bawah batas Qualcomm ABL (`hdr_image_size = 35,75 MiB < 36 MiB`), `dm-verity` tetap `enforcing` (tanpa menyentuh `system_dlkm` atau `vbmeta`).
-    - Berhasil boot langsung di perangkat asli dengan **451 modul termuat bersih** (5G, Wi-Fi, Bluetooth, kamera, touchscreen, charging, thermal, dan 96 modul `system_dlkm` aktif), **TCP default `bbr`**, serta **`/sys/kernel/umbrella/{version,capabilities}`** aktif untuk CoreFlow Engine.
-    - Baseline performa & telemetri F2 direkam di [kunzite-china-f1-baseline.json](docs/baselines/kunzite-china-f1-baseline.json).
-- **Region lain (`MIXM`, `IDXM`, dll.):** masih `reference_only` / `planned` sampai diuji langsung di hardware (mengikuti kebijakan fail-closed di [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
-- **Tahap berikutnya:** iterasi optimasi terukur F3 lanjutan (termasuk backport selektif KMI-safe dari Linux 6.12) dengan perbandingan benchmark langsung terhadap baseline F2.
+  - **Active kernel:** **`6.6.144-Karasu-烏.perfx`** (`Karasu@Mystivara`, AOSP `android15-6.6` LTS @ `79b0613b1469`, GKI `boot.img` v4)
+  - **CI build variants (`root_variant`):**
+    - **`ksu_next`** (default): **KernelSU-Next `v3.4.2` built-in (GKI2)**
+    - **`vanilla`**: pure non-root GKI build
+- **Hardware & ABI verification:**
+  - **GKI ABI audit (`--gki-only`):** **13,828 / 13,828 `vmlinux` symbols matched (100%, 0 mismatches)** against 268 stock `/vendor_dlkm` modules.
+  - **Qualcomm ABL image-size gate:** `hdr_image_size = 35.75 MiB` (`< 36 MiB` limit), with `dm-verity` kept `enforcing` (stock `system_dlkm`, `vendor_dlkm`, `vendor_boot`, `init_boot`, and `vbmeta` untouched).
+  - **On-device boot:** booted cleanly on hardware with **450 modules loaded**, `tcp_bbr` + `fq` active, `wbt_mq=0`, `wq_power_efficient=1`, `rcu_lazy=1`, `ksu_builtin=1`, and `/sys/kernel/umbrella/{version,capabilities}` active.
+- **Other regions (`MIXM`, `IDXM`, etc.):** remain `reference_only` / `planned` until hardware-verified (fail-closed policy in [MULTI_REGION_POLICY.md](docs/MULTI_REGION_POLICY.md)).
 
-## Cara Kerja & Struktur Repositori
+## Stock `6.6.118` vs Karasu `6.6.144` Comparison
+
+| Aspect | Stock Kernel (`6.6.118-android15-8`) | Karasu Kernel (`6.6.144-Karasu-烏.perfx`) |
+| :--- | :--- | :--- |
+| **Linux Base** | `6.6.118` (GKI `android15-6.6`, KMI gen `8`, 4 KiB) | `6.6.144` LTS (AOSP `android15-6.6` @ `79b0613b1469`, KMI gen `8`, 4 KiB) |
+| **Build Identity** | Stock Xiaomi/Google build | `Karasu@Mystivara` (`gki_boot_only`) |
+| **Stock Module ABI** | Baseline (`13,828` symbols) | **13,828 / 13,828 matched (100%, 0 mismatches)** |
+| **Module Trust & Verity** | Stock `CONFIG_MODULE_SIG_PROTECT` | Retains stock signing cert + `# CONFIG_MODULE_SIG_PROTECT is not set` (`dm-verity` enforcing) |
+| **Root Integration** | None | **KernelSU-Next `v3.4.2` built-in** (`ksu_next` default) or `vanilla` |
+| **TCP & Qdisc** | Stock default (`cubic`) | **`bbr`** + **`fq`** default |
+| **UFS Writeback Throttling** | `CONFIG_BLK_WBT_MQ` enabled | **Disabled (`wbt_mq=0`)** — vendor `cpq` handles UFS QoS (A/B matched-clock: `-5.37%` write, `-9.39%` read, `-15.44%` rand4k p95) |
+| **Power & RCU** | Stock defaults | `WQ_POWER_EFFICIENT_DEFAULT=y`, `RCU_NOCB_CPU_DEFAULT_ALL=y`, `RCU_LAZY` active |
+| **Memory Management (MM)** | Stock `6.6.118` MM | Backported KMI-safe `.c`-only MM improvements: ratelimited `memcg` stats flush in reclaim, `compaction` target-order limit, and `zsmalloc` handle-size class lookup |
+| **Runtime Telemetry** | None | Read-only `/sys/kernel/umbrella/{version,capabilities}` (CoreFlow v1 contract) |
+
+## Repository Structure
 
 ```text
 Umbrella-Project/
 ├── config/
-│   ├── devices/          Manifest identitas perangkat (kunzite-china, kunzite-global)
-│   ├── sources/          Pin SHA-1 sumber GKI AOSP & MiCode Kleaf
-│   └── compatibility/    Matriks status region (fail-closed)
-├── docs/                 Arsitektur, roadmap, checkpoint F1, dan baseline F2
-├── interfaces/           Kontrak kemampuan opsional Umbrella <-> CoreFlow
-├── tools/                Script audit sumber, ekstraksi ABI stok, repack boot v4, dan benchmark F2
-├── tests/                Unit test untuk pipeline, manifest region, ABI audit, dan boot repacker
-└── .github/workflows/    CI validasi metadata dan build Kleaf ARM64
+│   ├── backports/        Stable MM backport target matrix (6.6.y, 6.12.y, 6.18.y)
+│   ├── compatibility/    Stock module ABI baseline & fail-closed region matrix
+│   ├── devices/          Device identity manifests (kunzite-china, kunzite-global)
+│   ├── kernel/           GKI defconfig fragment (umbrella-gki.fragment)
+│   └── sources/          SHA-1 pinned AOSP GKI & MiCode Kleaf sources
+├── docs/                 Architecture, roadmap, benchmarks, and policy records
+├── interfaces/           Optional Karasu <-> CoreFlow capability contract
+├── patches/              KMI-safe common_kernel & stable linux-6.6.y patch series
+├── tools/                Source audit, ABI verifier, boot v4 repacker, and benchmark tools
+├── tests/                Unit tests for pipeline, manifests, ABI audit, and boot repacker
+└── .github/workflows/    CI metadata validation, stable backport verification, and Kleaf ARM64 build
 ```
 
-Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image` di `boot.img` v4 sambil mempertahankan `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, dan `dtbo` stok) supaya seluruh driver proprietary Qualcomm/Xiaomi tetap 100% stabil.
+Karasu uses a **GKI boot-only** strategy (replacing only the `Image` inside `boot.img` v4 while keeping stock `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, and `dtbo` untouched) so all proprietary Qualcomm/Xiaomi drivers remain intact.
 
-## Roadmap Singkat
-
-- [x] **F0 — Foundation:** struktur repo, manifest perangkat, kebijakan multi-region, dan gate CI.
-- [x] **F1 — Stock-equivalent baseline:** pin sumber Kleaf, build reproducible, audit ABI `13.828/13.828`, dan uji boot sukses di HyperOS 4 China.
-- [x] **F2 — Observability & baseline:** backup partisi stok, jalur rollback, dan snapshot benchmark hardware asli.
-- [ ] **F3 — Measured improvements:** identitas Umbrella Kernel + optimasi terukur (satu subsistem per iterasi, wajib lulus ABI gate & benchmark).
-- [ ] **F4 — Optional CoreFlow integration:** antarmuka kapabilitas terversi yang ditemukan saat runtime.
-
-Detail lengkap ada di [CHECKPOINT_F1_CHINA.md](docs/CHECKPOINT_F1_CHINA.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), dan [SOURCE_POLICY.md](docs/SOURCE_POLICY.md).
-
-## Validasi Lokal
+## Local Validation
 
 ```sh
 python3 tools/validate_foundation.py
 python3 tools/validate_device_baseline.py
+python3 tools/validate_coreflow_contract.py
 python3 tools/source_audit.py
 python3 tools/validate_regions.py
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-## Catatan Keamanan & Lisensi
+## Safety & Licensing
 
-Selalu backup partisi stok (`boot`, `init_boot`, `vendor_boot`, `dtbo`) dan uji dulu lewat `fastboot boot` sebelum mem-flash permanen. Semua kode upstream tetap mengikuti lisensi dan atribusi aslinya.
+Always back up stock partitions (`boot`, `init_boot`, `vendor_boot`, `dtbo`) and test via `fastboot boot` before flashing permanently. All upstream code retains its original licenses and attribution.
 
-Umbrella Project adalah proyek independen dan tidak berafiliasi dengan Xiaomi, Capcom, ataupun Umbrella Corporation dari Resident Evil.
+Karasu Kernel (Mystivara) is an independent project and is not affiliated with Xiaomi or Google.
