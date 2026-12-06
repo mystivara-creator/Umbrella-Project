@@ -1,0 +1,49 @@
+From e60f304c6501 Mon Sep 17 00:00:00 2001
+From: Linux Stable 6.6.y <stable@vger.kernel.org>
+Subject: [PATCH] sched/fair: Check CPU capacity before comparing group types during load balance
+
+Backport of Linux stable 6.6.y commit e60f304c6501 for Karasu F3 Iteration 8:
+- Pure .c-only change in kernel/sched/fair.c (zero header, struct, Kconfig, or KMI export delta).
+- On asymmetric-capacity (big.LITTLE / SD_ASYM_CPUCAPACITY) SoCs such as kunzite (parrot),
+  checks per-CPU capacity before group_type comparison in update_sd_pick_busiest(), preventing
+  lower-capacity cores from pulling tasks off higher-capacity cores when throughput would suffer.
+
+diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
+--- a/kernel/sched/fair.c
++++ b/kernel/sched/fair.c
+@@ -10143,6 +10143,17 @@ static bool update_sd_pick_busiest(struct lb_env *env,
+ 	     sds->local_stat.group_type != group_has_spare))
+ 		return false;
+ 
++	/*
++	 * Candidate sg has no more than one task per CPU and has higher
++	 * per-CPU capacity. Migrating tasks to less capable CPUs may harm
++	 * throughput. Maximize throughput, power/energy consequences are not
++	 * considered.
++	 */
++	if ((env->sd->flags & SD_ASYM_CPUCAPACITY) &&
++	    (sgs->group_type <= group_fully_busy) &&
++	    (capacity_greater(sg->sgc->min_capacity, capacity_of(env->dst_cpu))))
++		return false;
++
+ 	if (sgs->group_type > busiest->group_type)
+ 		return true;
+ 
+@@ -10250,17 +10261,6 @@ static bool update_sd_pick_busiest(struct lb_env *env,
+ 		break;
+ 	}
+ 
+-	/*
+-	 * Candidate sg has no more than one task per CPU and has higher
+-	 * per-CPU capacity. Migrating tasks to less capable CPUs may harm
+-	 * throughput. Maximize throughput, power/energy consequences are not
+-	 * considered.
+-	 */
+-	if ((env->sd->flags & SD_ASYM_CPUCAPACITY) &&
+-	    (sgs->group_type <= group_fully_busy) &&
+-	    (capacity_greater(sg->sgc->min_capacity, capacity_of(env->dst_cpu))))
+-		return false;
+-
+ 	return true;
+ }
+ 

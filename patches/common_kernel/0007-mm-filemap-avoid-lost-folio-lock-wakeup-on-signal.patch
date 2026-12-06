@@ -1,0 +1,38 @@
+From 1b995b2ac9d8 Mon Sep 17 00:00:00 2001
+From: Linux Stable 6.6.y <stable@vger.kernel.org>
+Subject: [PATCH] mm/filemap: don't lose a folio lock wakeup to a signal
+
+Backport of Linux stable 6.6.y commit 1b995b2ac9d8 for Karasu F3 Iteration 8:
+- Pure .c-only change in mm/filemap.c (zero header, struct, Kconfig, or KMI export delta).
+- Prevents an exclusive folio waiter from losing a wakeup when racing with a signal,
+  avoiding page-cache lock stalls under concurrent I/O and memory pressure.
+
+diff --git a/mm/filemap.c b/mm/filemap.c
+--- a/mm/filemap.c
++++ b/mm/filemap.c
+@@ -1411,10 +1411,22 @@ static inline int folio_wait_bit_common(struct folio *folio, int bit_nr,
+ 	 * return value based on that state without races.
+ 	 *
+ 	 * Also note that WQ_FLAG_WOKEN is sufficient for a non-exclusive
+-	 * waiter, but an exclusive one requires WQ_FLAG_DONE.
++	 * waiter, but an exclusive one must also acquire the bit.
+ 	 */
+-	if (behavior == EXCLUSIVE)
+-		return wait->flags & WQ_FLAG_DONE ? 0 : -EINTR;
++	if (behavior == EXCLUSIVE) {
++		if (wait->flags & WQ_FLAG_DONE)
++			return 0;
++		/*
++		 * We might have just been woken up and the waker will not
++		 * wake up anybody else. If we ignore that now, the remaining
++		 * waiters may not get woken up: take the bit now if it is
++		 * still free.
++		 */
++		if ((wait->flags & WQ_FLAG_WOKEN) &&
++		    !test_and_set_bit(bit_nr, folio_flags(folio, 0)))
++			return 0;
++		return -EINTR;
++	}
+ 
+ 	return wait->flags & WQ_FLAG_WOKEN ? 0 : -EINTR;
+ }
