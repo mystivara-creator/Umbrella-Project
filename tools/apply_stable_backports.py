@@ -99,6 +99,10 @@ def main() -> int:
             run_git(tree, "apply", str(patch))
             print(f"  applied: {patch.name}")
 
+        if not args.apply:
+            print("Audit-only mode: required 6.6.y patches identified; source tree left unchanged.")
+            return 0
+
         final = feature_state(tree)
         missing = [key for key in (
             "memcg_ratelimited_reclaim_flush",
@@ -106,12 +110,8 @@ def main() -> int:
             "zsmalloc_handle_size_lookup",
         ) if not final[key]]
         if missing:
-            raise RuntimeError(f"Stable backport verification failed: {', '.join(missing)}")
+            raise RuntimeError("Stable backport verification failed: " + ", ".join(missing))
         print("Umbrella stable 6.6.y MM backports: PASS")
-        if not args.apply and any(not state[k] for k in (
-            "memcg_ratelimited_reclaim_flush", "compaction_target_order_limit"
-        )):
-            print("Audit-only mode: rerun with --apply to modify this tree.")
         return 0
 
     if (major, minor) in ((6, 12), (6, 18)):
@@ -127,7 +127,7 @@ def main() -> int:
         missing = [key for key in required if not state[key]]
         if missing:
             raise ValueError(
-                "Expected upstream-native 6.12 implementation missing: "
+                "Expected upstream-native stable implementation missing: "
                 + ", ".join(missing) + "; inspect source history before backporting"
             )
         print(f"Linux {line}: all three MM changes are upstream-native; no patch required.")
