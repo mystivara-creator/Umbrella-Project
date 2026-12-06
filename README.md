@@ -8,17 +8,17 @@ Proyek ini aku bangun di bawah **Mystivara** sebagai kernel berbasis GKI (`andro
 
 ### Baseline yang sudah diuji di perangkat
 
-- **Perangkat referensi:** Redmi Note 15 5G (\`25098RA98G\`, \`kunzite\`, board \`parrot\`), HyperOS 4 China \`OS4.0.2.0.XPQCNXM\`.
-- **Kernel pada snapshot hardware terakhir:** \`6.6.144-Umbrella-Mystivara\` (F3 Iterasi 4), bukan identitas kandidat terbaru.
-- **Bukti yang direkam:** audit ABI GKI mencatat \`13.828/13.828\` symbol cocok pada baseline; snapshot F3 merekam 450 modul aktif. Snapshot F1 dan F3 tersedia di \`docs/baselines/\`.
-- **Batas deployment:** hasil ini hanya berlaku pada firmware China yang diuji. Region Global/Indonesia tetap \`reference_only\` atau \`planned\` sampai diuji langsung.
+- **Perangkat referensi:** Redmi Note 15 5G (`25098RA98G`, `kunzite`, board `parrot`), HyperOS 4 China `OS4.0.2.0.XPQCNXM`.
+- **Kernel pada snapshot hardware terakhir:** `6.6.144-Umbrella-Mystivara` (F3 Iterasi 4), bukan identitas kandidat terbaru.
+- **Bukti yang direkam:** audit ABI GKI mencatat `13.828/13.828` symbol cocok pada baseline; snapshot F3 merekam 450 modul aktif. Snapshot F1 dan F3 tersedia di `docs/baselines/`.
+- **Batas deployment:** hasil ini hanya berlaku pada firmware China yang diuji. Region Global/Indonesia tetap `reference_only` atau `planned` sampai diuji langsung.
 
-### Kandidat terbaru pada branch \`main\`
+### Kandidat terbaru pada branch `main`
 
-- **Identitas kandidat:** \`6.6.144-Karasu-烏.perfx\` (\`CONFIG_LOCALVERSION\`), strategi GKI boot-only.
+- **Identitas kandidat:** `6.6.144-Karasu-烏.perfx` (`CONFIG_LOCALVERSION`), strategi GKI boot-only.
 - **F3 patch stack:** iterasi 5 (ratelimited memcg statistics flush), iterasi 6 (compaction target-order limit), iterasi 7 (zsmalloc class lookup memperhitungkan handle size).
-- **CI:** build pada commit \`70d8021\` lulus melalui [Umbrella Kernel Build #63](https://github.com/mystivara-creator/Umbrella-Project/actions/runs/47602470053). HEAD \`main\` setelahnya hanya menghapus dokumen handoff.
-- **Status hardware:** kandidat \`Karasu\` / F3 Iterasi 7 **belum boleh dianggap boot-verified**. CI membuktikan pipeline build dan artifact gates, bukan boot, stabilitas harian, atau peningkatan performa di perangkat.
+- **CI:** build pada commit `70d8021` lulus melalui [Umbrella Kernel Build #63](https://github.com/mystivara-creator/Umbrella-Project/actions/runs/47602470053). HEAD `main` setelahnya hanya menghapus dokumen handoff.
+- **Status hardware:** kandidat `Karasu` / F3 Iterasi 7 **belum boleh dianggap boot-verified**. CI membuktikan pipeline build dan artifact gates, bukan boot, stabilitas harian, atau peningkatan performa di perangkat.
 
 Jangan menyamakan snapshot kernel hardware lama dengan kandidat terbaru hanya karena keduanya berasal dari perangkat dan source baseline yang sama. Perubahan release identity atau patch kernel memerlukan uji ulang.
 
