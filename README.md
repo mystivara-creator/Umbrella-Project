@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/karasu-banner.jpg" alt="Karasu (烏) — Mystivara" width="100%" />
+
 # Karasu (烏)
 
 **Independent Android GKI Kernel for Redmi Note 15 5G (`kunzite` / `parrot`)**
