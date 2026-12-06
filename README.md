@@ -37,7 +37,7 @@ Umbrella-Project/
 └── .github/workflows/    CI validasi metadata dan build Kleaf ARM64
 ```
 
-Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image` di `boot.img` v4 sambil mempertahankan `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, dan `dtbo` stok) supaya seluruh driver proprietary Qualcomm/Xiaomi tetap 100% stabil.
+Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image` di `boot.img` v4 sambil mempertahankan `vendor_dlkm`, `vendor_boot`, `init_boot`, `system_dlkm`, dan `dtbo` stok) untuk menjaga kompatibilitas dengan driver proprietary Qualcomm/Xiaomi.
 
 ## Roadmap Singkat
 
@@ -47,7 +47,7 @@ Untuk saat ini Umbrella menggunakan strategi **GKI boot-only** (mengganti `Image
 - [ ] **F3 — Measured improvements:** identitas Umbrella Kernel + optimasi terukur (satu subsistem per iterasi, wajib lulus ABI gate & benchmark).
 - [ ] **F4 — Optional CoreFlow integration:** antarmuka kapabilitas terversi yang ditemukan saat runtime.
 
-Detail lengkap ada di [CHECKPOINT_F1_CHINA.md](docs/CHECKPOINT_F1_CHINA.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), dan [SOURCE_POLICY.md](docs/SOURCE_POLICY.md).
+Detail lengkap ada di [CHECKPOINT_F1_CHINA.md](docs/CHECKPOINT_F1_CHINA.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), [PERFORMANCE_ENGINEERING.md](docs/PERFORMANCE_ENGINEERING.md), dan [SOURCE_POLICY.md](docs/SOURCE_POLICY.md).
 
 ## Validasi Lokal
 
