@@ -12,8 +12,9 @@ This is a patch-validation track, not a change to the Android GKI source pin or 
 | Linux 6.6.163 stable | Not present in stable source; helper exists | Not present in stable source | Already upstream | Apply stable patch 0001 + 0002 only |
 | Linux 6.6.164 stable (newer current 6.6 LTS) | Not present in stable source; helper exists | Not present in stable source | Already upstream | Apply stable patch 0001 + 0002 only |
 | Linux 6.12.121 stable | Already upstream | Already upstream | Already upstream | No backport required; verify native implementation |
+| Linux 6.18.67 LTS | Already upstream | Already upstream | Already upstream | No backport required; newer LTS comparison target |
 
-The 6.6.164 source was checked directly in `gregkh/linux` tag `v6.6.164`; the 6.12.121 source was checked in tag `v6.12.121`. The current stable release index lists 6.6.164 and 6.12.121 as the current long-term releases on this date.
+The 6.6.163/6.6.164, 6.12.121, and 6.18.67 source files were checked directly in `gregkh/linux` tags `v6.6.163`, `v6.6.164`, `v6.12.121`, and `v6.18.67`. The current stable release index lists 6.6.164, 6.12.121, and 6.18.67 as long-term releases on this date.
 
 ## 6.6.y backport series
 
@@ -31,7 +32,7 @@ python3 tools/apply_stable_backports.py --kernel-tree /path/to/linux-6.6.164 --a
 
 The first invocation is audit-only. The second checks the target release, verifies each patch is needed, runs `git apply --check` before applying, and verifies all three resulting code paths. It refuses to apply this 6.6-only series to other release families.
 
-For a 6.12.121 tree, the audit should report all three changes as upstream-native and no patch should be applied.
+For 6.12.121 and 6.18.67 trees, the audit should report all three changes as upstream-native and no patch should be applied.
 
 ## Integration boundary
 
