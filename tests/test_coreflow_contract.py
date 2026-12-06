@@ -53,7 +53,7 @@ class CoreFlowContractTests(unittest.TestCase):
     def test_rejects_module_sig_protect_policy_drift(self) -> None:
         bad_contract = copy.deepcopy(self.contract)
         bad_contract["compatibility_invariants"]["module_sig_protect_policy"] = "enabled"
-        with self.assertRaisesRegex(ValueError, "stock vendor-module trust policy"):
+        with self.assertRaisesRegex(ValueError, "stock vendor-module compatibility policy"):
             self.validate(contract=bad_contract)
 
         bad_config = self.kernel_config_text.replace(
