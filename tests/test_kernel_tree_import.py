@@ -72,6 +72,39 @@ def create_synthetic_upstream_kernel_repo(path: Path, sublevel: int = 118, inclu
         ),
         "include/linux/kernel.h": "/* kernel.h */\n",
         "kernel/sched/core.c": "/* scheduler core */\n",
+        "kernel/sched/fair.c": (
+            "/* scheduler fair */\n"
+            "\t     sds->local_stat.group_type != group_has_spare))\n"
+            "\t\treturn false;\n\n"
+            "\tif (sgs->group_type > busiest->group_type)\n"
+            "\t\treturn true;\n\n"
+            "\t\tbreak;\n"
+            "\t}\n\n"
+            "\t/*\n"
+            "\t * Candidate sg has no more than one task per CPU and has higher\n"
+            "\t * per-CPU capacity. Migrating tasks to less capable CPUs may harm\n"
+            "\t * throughput. Maximize throughput, power/energy consequences are not\n"
+            "\t * considered.\n"
+            "\t */\n"
+            "\tif ((env->sd->flags & SD_ASYM_CPUCAPACITY) &&\n"
+            "\t    (sgs->group_type <= group_fully_busy) &&\n"
+            "\t    (capacity_greater(sg->sgc->min_capacity, capacity_of(env->dst_cpu))))\n"
+            "\t\treturn false;\n\n"
+            "\treturn true;\n"
+            "}\n\n"
+        ),
+        "mm/filemap.c": (
+            "/* filemap */\n"
+            "\t * return value based on that state without races.\n"
+            "\t *\n"
+            "\t * Also note that WQ_FLAG_WOKEN is sufficient for a non-exclusive\n"
+            "\t * waiter, but an exclusive one requires WQ_FLAG_DONE.\n"
+            "\t */\n"
+            "\tif (behavior == EXCLUSIVE)\n"
+            "\t\treturn wait->flags & WQ_FLAG_DONE ? 0 : -EINTR;\n\n"
+            "\treturn wait->flags & WQ_FLAG_WOKEN ? 0 : -EINTR;\n"
+            "}\n"
+        ),
         "mm/compaction.c": (
             "/* memory compaction */\n\n"
             "\t/* If the page is a large free page, then disallow migration */\n"
