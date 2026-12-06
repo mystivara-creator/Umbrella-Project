@@ -22,8 +22,12 @@
     "kmi_safe": true,
     "modifies_gki_defconfig": false,
     "modifies_public_headers": false,
-    "exports_added": 0,
-    "module_sig_protect_retained": true
+    "exports_added": 0
+  },
+  "compatibility_invariants": {
+    "module_sig_protect_policy": "disabled_for_stock_vendor_module_compatibility",
+    "patch_preserves_module_sig_protect_policy": true,
+    "kernel_config_fragment": "config/kernel/umbrella-gki.fragment"
   },
   "gki_capabilities": [
     {
