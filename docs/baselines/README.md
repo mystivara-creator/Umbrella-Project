@@ -13,13 +13,14 @@ Snapshots in this directory were collected on **Redmi Note 15 5G** (`25098RA98G`
 | `kunzite-china-f3-iter4-ab-wbt2000.json` | F3 Iteration 4 A/B before | matched-clock test, WBT latency 2000 | Before measurement |
 | `kunzite-china-f3-iter4-ab-wbt0.json` | F3 Iteration 4 A/B after | matched-clock test, WBT latency 0 | At recorded test conditions: write -5.37%, read -9.39%, random-4K p95 -15.44% |
 | `kunzite-china-f3-iter5-baseline.json` | F3 Iteration 5 | memcg reclaim flush backport | Snapshot at 2.0544 GHz; use thermal/clock metadata when comparing |
-| `kunzite-china-f3-iter7-baseline.json` | F3 Iteration 7 (Karasu) | `6.6.144-Karasu-烏.perfx` (memcg + compaction + zsmalloc, `wbt_mq=0`, BBR/FQ, KSU-Next v3.4.2) | Hardware-verified boot (450 modules, 0 dmesg errors, all 17 CoreFlow keys active); snapshot at `1.9008 GHz` / `46.0°C` (`cpu16m=13.96 ms`, `write=44.07 ms`, `read=28.82 ms`, `rand4k p99=0.184 ms`) |
+| `kunzite-china-f3-iter7-baseline.json` | F3 Iteration 7 (Karasu `v0.5.0`) | `6.6.144-Karasu-烏.perfx` (memcg + compaction + zsmalloc, `wbt_mq=0`, BBR/FQ, KSU-Next v3.4.2) | Hardware-verified boot (450 modules, 0 dmesg errors, all 17 CoreFlow keys active); snapshot at `1.9008 GHz` / `46.0°C` (`cpu16m=13.96 ms`, `write=44.07 ms`, `read=28.82 ms`, `rand4k p99=0.184 ms`) |
+| `kunzite-china-f3-iter8-baseline.json` | F3 Iteration 8 (Karasu `v0.5.1`) | `6.6.144-Karasu-烏.perfx` (+ `sched/fair` big.LITTLE + `mm/filemap` 6.6.164 backports, AnyKernel3 ZIP) | Hardware-verified 11h41m daily uptime (450 modules, 0 Oops/BUG/panic/OOM, ZRAM `3.02x`); matched-clock (`1.9008 GHz` / `46.1°C`) vs Iter 7: `read -5.27%`, `rand4k p95 -15.38%`, 0 regressions |
 
 These results describe recorded device runs, not universal expected gains. The A/B comparison is workload- and condition-specific.
 
 ## Hardware-verified Karasu candidate
 
-`kunzite-china-f3-iter7-baseline.json` records the on-device boot and telemetry snapshot for `6.6.144-Karasu-烏.perfx` (containing the full F3 Iteration 5–7 MM patch stack). Because this initial capture ran under a `1900800 kHz` thermal cap (`46.0°C`), collect a cool-state (`< 40°C`, `2054400 kHz`) snapshot when performing a matched-clock comparison against `kunzite-china-f3-iter5-baseline.json`.
+`kunzite-china-f3-iter7-baseline.json` (`v0.5.0`) and `kunzite-china-f3-iter8-baseline.json` (`v0.5.1`) record on-device boot, daily-driver stability, and matched-clock (`1900800 kHz`, `46.0–46.1°C`) telemetry for `6.6.144-Karasu-烏.perfx`. Collect a cool-state (`< 40°C`, `2054400 kHz`) snapshot when performing a matched-clock comparison against `kunzite-china-f3-iter5-baseline.json`.
 
 ## Reproduce a paired comparison
 

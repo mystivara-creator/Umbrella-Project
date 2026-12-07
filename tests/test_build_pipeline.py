@@ -312,7 +312,12 @@ class BuildPipelineTests(unittest.TestCase):
             if yaml is not None:
                 parsed = yaml.safe_load(text)
                 self.assertIsInstance(parsed, dict, msg=f"Invalid YAML root in {wf.name}")
-                self.assertEqual(parsed.get("permissions"), {"contents": "read"}, msg=wf.name)
+                expected_perms = (
+                    {"contents": "read", "actions": "read"}
+                    if wf.name == "karasu-anykernel3.yml"
+                    else {"contents": "read"}
+                )
+                self.assertEqual(parsed.get("permissions"), expected_perms, msg=wf.name)
 
         raw_kb = (wf_dir / "kernel-build.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", raw_kb)
