@@ -174,8 +174,11 @@ class KernelTreeImportTests(unittest.TestCase):
     def test_import_common_kernel_tree_preserves_umbrella_and_unmasks_tools_build(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
+            manifest = json.loads((ROOT / "config/sources/kernel-source.json").read_text(encoding="utf-8"))
+            expected_linux_ver = manifest["components"]["common_kernel"]["linux_version"]
+            expected_sublevel = int(expected_linux_ver.split(".")[2])
             upstream_common = tmp_path / "upstream-common"
-            common_sha = create_synthetic_upstream_kernel_repo(upstream_common, sublevel=144)
+            common_sha = create_synthetic_upstream_kernel_repo(upstream_common, sublevel=expected_sublevel)
 
             umbrella_repo = tmp_path / "Umbrella-Project"
             clone_umbrella_fixture(umbrella_repo, override_common_sha=common_sha)
@@ -188,7 +191,7 @@ class KernelTreeImportTests(unittest.TestCase):
             )
             self.assertEqual(summary["role"], "common_kernel")
             self.assertEqual(summary["upstream_commit"], common_sha)
-            self.assertEqual(summary["linux_version"], "6.6.144")
+            self.assertEqual(summary["linux_version"], expected_linux_ver)
 
             # Verify Umbrella files and imported Linux kernel directories coexist cleanly
             self.assertEqual((umbrella_repo / "README.md").read_text(encoding="utf-8"), original_readme)

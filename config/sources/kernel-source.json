@@ -58,8 +58,8 @@
       "path": "common",
       "repository": "https://android.googlesource.com/kernel/common",
       "branch": "android15-6.6",
-      "commit": "79b0613b1469034890f89c55eca1f22691874e5b",
-      "linux_version": "6.6.144"
+      "commit": "1092b628660d0cd8e07be46d474e6a9e0fd7bc16",
+      "linux_version": "6.6.165"
     },
     "external_dtc": {
       "path": "external/dtc",
@@ -75,7 +75,7 @@
     "expected_sha256": "b4bdfa788a4f501ff39d3ed8a6729d728aa4cea8e9fb651ab816383eb8e805e1",
     "tracked_in_git": false
   },
-  "notes": "GKI boot-only architecture for kunzite (HyperOS 4 China OS4.0.2.0.XPQCNXM): //common:kernel_aarch64 provides 6.6.144-Karasu-烏.perfx (AOSP android15-6.6 LTS @ 79b0613b1469) verified against 13,828/13,828 stock vmlinux symbols and <36 MiB Qualcomm ABL limit; //msm-kernel:kunzite_perf remains available for full_mixed_build reference.",
+  "notes": "GKI boot-only architecture for kunzite (HyperOS 4 China OS4.0.2.0.XPQCNXM): //common:kernel_aarch64 provides 6.6.165-Karasu-烏.perfx (AOSP android15-6.6 LTS @ 1092b628660d) verified against 13,828/13,828 stock vmlinux symbols and <36 MiB Qualcomm ABL limit; //msm-kernel:kunzite_perf remains available for full_mixed_build reference.",
   "ksu_next": {
     "repository": "https://github.com/KernelSU-Next/KernelSU-Next.git",
     "tag": "v3.4.2",

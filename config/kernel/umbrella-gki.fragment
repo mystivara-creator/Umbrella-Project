@@ -1,4 +1,4 @@
-# 6.6.144-Karasu-烏.perfx GKI boot-only fragment (F3 Iterasi 8 — hardware-verified)
+# 6.6.165-Karasu-烏.perfx GKI boot-only fragment (F3 LTS Upgrade)
 # NOTE: Never write Kconfig macro tokens in comments (Kleaf parses fragment comments).
 # Hardware-proven on kunzite HyperOS 4 China (OS4.0.2.0.XPQCNXM):
 # - Keeps all stock GKI drivers intact (zero trimmed drivers, hdr_image_size < 36 MiB ABL limit).
