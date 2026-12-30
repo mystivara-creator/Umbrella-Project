@@ -54,6 +54,13 @@ on:
         required: false
         default: "none"
         type: string
+    outputs:
+      artifact_name:
+        description: "Name of the verified uploaded kernel artifact"
+        value: ${{ jobs.build.outputs.artifact_name }}
+      linux_version:
+        description: "Pinned common_kernel Linux version"
+        value: ${{ jobs.build.outputs.linux_version }}
   push:
     branches:
       - main
@@ -85,6 +92,9 @@ jobs:
     name: Build kunzite ARM64 (${{ inputs.build_mode || 'gki_boot_only' }} / ${{ inputs.root_variant || 'ksu_next' }} / lto=${{ inputs.lto_mode || 'none' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    outputs:
+      artifact_name: umbrella-kunzite-${{ inputs.build_mode || 'gki_boot_only' }}-${{ inputs.root_variant || 'ksu_next' }}-lto_${{ inputs.lto_mode || 'none' }}-${{ github.sha }}
+      linux_version: ${{ steps.load_meta.outputs.linux_version }}
 
     env:
       KLEAF_WS: ${{ github.workspace }}/.umbrella-workspace/android-kernel
@@ -94,9 +104,6 @@ jobs:
       ROOT_VARIANT: ${{ inputs.root_variant || 'ksu_next' }}
       BUILD_MODE: ${{ inputs.build_mode || 'gki_boot_only' }}
       LTO_MODE: ${{ inputs.lto_mode || 'none' }}
-      KSU_NEXT_TAG: "v3.4.2"
-      KSU_NEXT_SHA: "4c706b5938665866ebe16944a481a7b91e3396af"
-      KSU_NEXT_VERSION: "33355"
 
     steps:
       - name: Checkout Umbrella repository
@@ -112,6 +119,26 @@ jobs:
           python3 tools/source_audit.py
           python3 tools/validate_regions.py
           python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Load pinned kernel & KSU-Next metadata from manifest
+        id: load_meta
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, pathlib
+          data = json.loads(pathlib.Path("config/sources/kernel-source.json").read_text(encoding="utf-8"))
+          linux_ver = data["components"]["common_kernel"]["linux_version"]
+          ksu = data["ksu_next"]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"linux_version={linux_ver}\n")
+              out.write(f"ksu_next_sha={ksu['commit']}\n")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"LINUX_VERSION={linux_ver}\n")
+              env.write(f"KSU_NEXT_REPO={ksu['repository']}\n")
+              env.write(f"KSU_NEXT_TAG={ksu['tag']}\n")
+              env.write(f"KSU_NEXT_SHA={ksu['commit']}\n")
+              env.write(f"KSU_NEXT_VERSION={ksu['version_code']}\n")
+          print(f"Loaded pins: linux={linux_ver}, ksu_next={ksu['tag']}@{ksu['commit'][:12]} (v{ksu['version_code']})")
+          PYEOF
 
       - name: Ensure runner disk capacity & host prerequisites
         run: |
@@ -153,7 +180,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.BAZEL_DISK_CACHE }}
-          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-${{ env.KSU_NEXT_SHA }}-${{ hashFiles('config/sources/kernel-source.json', 'config/kernel/umbrella-gki.fragment', 'patches/**') }}
+          key: umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-${{ steps.load_meta.outputs.ksu_next_sha }}-${{ hashFiles('config/sources/kernel-source.json', 'config/kernel/umbrella-gki.fragment', 'patches/**') }}
           restore-keys: |
             umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-${{ env.LTO_MODE }}-
             umbrella-kleaf-${{ runner.os }}-kunzite-${{ env.BUILD_MODE }}-${{ env.ROOT_VARIANT }}-
@@ -185,7 +212,7 @@ jobs:
             rm -rf "$KSU_TMP" "$KLEAF_WS/common/drivers/kernelsu"
             mkdir -p "$KSU_TMP"
             git -C "$KSU_TMP" init -q
-            git -C "$KSU_TMP" fetch --depth=1 https://github.com/KernelSU-Next/KernelSU-Next.git "$KSU_NEXT_SHA"
+            git -C "$KSU_TMP" fetch --depth=1 "$KSU_NEXT_REPO" "$KSU_NEXT_SHA"
             git -C "$KSU_TMP" checkout -q --detach FETCH_HEAD
             ACTUAL_KSU_SHA="$(git -C "$KSU_TMP" rev-parse HEAD)"
             test "$ACTUAL_KSU_SHA" = "$KSU_NEXT_SHA"
@@ -328,14 +355,16 @@ jobs:
           done
 
           echo "=== Stage 1 Binary Guard (banner, <36 MiB ABL limit, IKCFG) ==="
-          python3 - "$DIST_DIR/Image" "$ROOT_VARIANT" "$LTO_MODE" <<'PYEOF'
+          python3 - "$DIST_DIR/Image" "$ROOT_VARIANT" "$LTO_MODE" "$LINUX_VERSION" <<'PYEOF'
           import gzip, pathlib, struct, sys
           b = pathlib.Path(sys.argv[1]).read_bytes()
           root_variant = sys.argv[2]
           lto_mode = sys.argv[3]
+          linux_version = sys.argv[4]
+          expected_banner = f"{linux_version}-Karasu-烏.perfx"
           _, img_size, _ = struct.unpack_from("<QQQ", b, 8)
-          print(f"Image file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB | root_variant={root_variant} | lto={lto_mode}")
-          assert "6.6.144-Karasu-烏.perfx".encode("utf-8") in b, "Missing 6.6.144-Karasu-烏.perfx banner"
+          print(f"Image file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB | root_variant={root_variant} | lto={lto_mode} | banner={expected_banner}")
+          assert expected_banner.encode("utf-8") in b, f"Missing {expected_banner} banner"
           assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
           st = b.find(b"IKCFG_ST"); ed = b.find(b"IKCFG_ED", st)
           cfg = set(gzip.decompress(b[st+8:ed]).decode().splitlines())
@@ -403,6 +432,7 @@ jobs:
           find "$DIST_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort | head -n 100
 
       - name: Run Phase E compatibility & artifact verification
+        id: phase_e_verify
         if: ${{ env.BUILD_MODE != 'query_and_config_only' }}
         run: |
           DIST_DIR="$KLEAF_WS/out/msm-kernel-kunzite-${TARGET_VARIANT}/dist"
@@ -435,10 +465,10 @@ jobs:
           ls -la "$DIAG_DIR"
 
       - name: Upload kernel build artifacts
-        if: ${{ always() && env.BUILD_MODE != 'query_and_config_only' && steps.build_compile.outcome == 'success' }}
+        if: ${{ env.BUILD_MODE != 'query_and_config_only' && steps.build_compile.outcome == 'success' && steps.phase_e_verify.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
-          name: umbrella-kunzite-${{ inputs.build_mode || 'gki_boot_only' }}-${{ inputs.root_variant || 'ksu_next' }}-${{ github.sha }}
+          name: umbrella-kunzite-${{ inputs.build_mode || 'gki_boot_only' }}-${{ inputs.root_variant || 'ksu_next' }}-lto_${{ inputs.lto_mode || 'none' }}-${{ github.sha }}
           path: |
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/Image
             ${{ env.KLEAF_WS }}/out/msm-kernel-kunzite-${{ inputs.variant || 'perf' }}/dist/Image.lz4

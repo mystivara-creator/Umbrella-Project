@@ -38,7 +38,7 @@ def check_kernel_source(root, policy):
             raise ValueError("GKI trust source configuration missing: " + line)
 
 
-def inspect_image(image, policy):
+def inspect_image(image, policy, *, allow_sig_protect_disabled=False):
     # Local imports keep the artifact verifier and policy audit independent.
     from audit_core_module_policy import embedded_certificate_keys
     from verify_build_artifacts import extract_embedded_kconfig, parse_kconfig
@@ -46,7 +46,8 @@ def inspect_image(image, policy):
         config = Path(tmp) / "config"
         config.write_bytes(extract_embedded_kconfig(image))
         values = parse_kconfig(config)
-    expected = {"CONFIG_MODULE_SIG": "y", "CONFIG_MODULE_SIG_PROTECT": "y",
+    expected_sig_protect = "n" if allow_sig_protect_disabled else "y"
+    expected = {"CONFIG_MODULE_SIG": "y", "CONFIG_MODULE_SIG_PROTECT": expected_sig_protect,
                 "CONFIG_SYSTEM_TRUSTED_KEYRING": "y",
                 "CONFIG_SYSTEM_TRUSTED_KEYS": json.dumps(policy["kernel_certificate_path"])}
     if any(values.get(k) != v for k, v in expected.items()):
@@ -59,4 +60,6 @@ def inspect_image(image, policy):
     return {"qualified_stock_certificate_present": True,
             "certificate_sha256": policy["certificate_sha256"],
             "public_key_sha256": policy["public_key_sha256"],
+            "module_sig_protect_disabled_for_stock_dlkm": allow_sig_protect_disabled,
             "embedded_config_checked": True, "hardware_module_loading_verified": False}
+

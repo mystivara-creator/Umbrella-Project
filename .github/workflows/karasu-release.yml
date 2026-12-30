@@ -1,0 +1,186 @@
+name: Karasu Release — Build & Package (KSU-Next + Vanilla)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to create (e.g. v0.5.2)"
+        required: true
+        type: string
+      draft:
+        description: "Create as Draft release for review before publishing"
+        required: false
+        default: true
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: karasu-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ksu-next:
+    name: Build Karasu (KSU-Next Built-in)
+    uses: ./.github/workflows/kernel-build.yml
+    with:
+      build_mode: gki_boot_only
+      variant: perf
+      root_variant: ksu_next
+      lto_mode: none
+
+  build-vanilla:
+    name: Build Karasu (Vanilla)
+    uses: ./.github/workflows/kernel-build.yml
+    with:
+      build_mode: gki_boot_only
+      variant: perf
+      root_variant: vanilla
+      lto_mode: none
+
+  publish-release:
+    name: Package AnyKernel3 & Create Draft Release
+    needs:
+      - build-ksu-next
+      - build-vanilla
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AK3_SHA: "41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
+      LINUX_VERSION: ${{ needs.build-ksu-next.outputs.linux_version }}
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      IS_DRAFT: ${{ inputs.draft != false }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download verified KSU-Next artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build-ksu-next.outputs.artifact_name }}
+          path: ${{ runner.temp }}/release-in/ksu_next
+
+      - name: Download verified Vanilla artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build-vanilla.outputs.artifact_name }}
+          path: ${{ runner.temp }}/release-in/vanilla
+
+      - name: Verify Phase E reports, stock cert & ABL limits for both variants
+        run: |
+          python3 - "$RUNNER_TEMP/release-in" "$LINUX_VERSION" <<'PYEOF'
+          import json, pathlib, struct, sys
+          root = pathlib.Path(sys.argv[1])
+          linux_ver = sys.argv[2]
+          expected_banner = f"{linux_ver}-Karasu-烏.perfx".encode("utf-8")
+
+          for variant in ("ksu_next", "vanilla"):
+              vdir = root / variant
+              report = json.loads((vdir / "umbrella-build-report.json").read_text(encoding="utf-8"))
+              assert report.get("build_verification_passed") is True, f"{variant}: build_verification_passed != true"
+              assert report.get("compatibility_verified") is True, f"{variant}: compatibility_verified != true"
+              assert report.get("arm64_image", {}).get("under_abl_limit") is True, f"{variant}: ABL limit failed"
+              assert report.get("gki_module_trust", {}).get("qualified_stock_certificate_present") is True, f"{variant}: stock cert missing"
+              assert report.get("stock_gki_abi", {}).get("compatible") is True, f"{variant}: stock GKI ABI failed"
+
+              img = (vdir / "Image").read_bytes()
+              assert len(img) >= 64 and img[0x38:0x3C] == b"ARMd", f"{variant}: invalid ARM64 Image"
+              _, hdr_size, _ = struct.unpack_from("<QQQ", img, 8)
+              assert hdr_size < 36 * 1048576, f"{variant}: hdr_image_size >= 36 MiB"
+              assert expected_banner in img, f"{variant}: missing release banner"
+              print(f"[{variant}] PASS: hdr_image_size={hdr_size/1048576:.2f} MiB, stock cert + ABI 100%")
+          PYEOF
+
+      - name: Assemble SHA-pinned AnyKernel3 ZIPs & SHA256SUMS
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          OUT_DIR="$RUNNER_TEMP/release-out"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
+
+          AK3_BASE="$RUNNER_TEMP/AnyKernel3-base"
+          rm -rf "$AK3_BASE"
+          mkdir -p "$AK3_BASE"
+          git -C "$AK3_BASE" init -q
+          git -C "$AK3_BASE" fetch --depth=1 https://github.com/osm0sis/AnyKernel3.git "$AK3_SHA"
+          git -C "$AK3_BASE" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$AK3_BASE" rev-parse HEAD)" = "$AK3_SHA"
+          rm -rf "$AK3_BASE/.git" "$AK3_BASE/.github" "$AK3_BASE/README.md" "$AK3_BASE/modules" "$AK3_BASE/patch" "$AK3_BASE/ramdisk"
+
+          cat > "$AK3_BASE/anykernel.sh" <<'EOF'
+          ### AnyKernel3 Ramdisk Mod Script — Karasu (烏) by Mystivara
+          ### Target: Redmi Note 15 5G (kunzite / parrot), GKI boot-only (boot.img v4)
+
+          properties() { '
+          kernel.string=Karasu (烏) by Mystivara
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=kunzite
+          device.name2=
+          device.name3=
+          device.name4=
+          device.name5=
+          supported.versions=
+          supported.patchlevels=
+          supported.vendorpatchlevels=
+          '; } # end properties
+
+          BLOCK=boot;
+          IS_SLOT_DEVICE=auto;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          . tools/ak3-core.sh;
+
+          # GKI boot-only: replace only the ARM64 Image without unpacking/repacking init_boot ramdisk
+          split_boot;
+          flash_boot;
+          EOF
+
+          for variant in ksu_next vanilla; do
+            WORK="$RUNNER_TEMP/ak3-${variant}"
+            rm -rf "$WORK"
+            cp -a "$AK3_BASE" "$WORK"
+            cp -f "$RUNNER_TEMP/release-in/${variant}/Image" "$WORK/Image"
+            ZIP_NAME="Karasu-${LINUX_VERSION}-kunzite-${variant}-AK3-${SHORT_SHA}.zip"
+            (cd "$WORK" && zip -r9 "$OUT_DIR/$ZIP_NAME" . -x '*.git*')
+            cp -f "$RUNNER_TEMP/release-in/${variant}/umbrella-build-report.json" "$OUT_DIR/build-report-${variant}.json"
+          done
+
+          (cd "$OUT_DIR" && sha256sum *.zip *.json > SHA256SUMS.txt)
+          cat "$OUT_DIR/SHA256SUMS.txt"
+
+      - name: Upload release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: karasu-release-${{ env.RELEASE_TAG }}
+          path: ${{ runner.temp }}/release-out/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        run: |
+          set -euo pipefail
+          OUT_DIR="$RUNNER_TEMP/release-out"
+          DRAFT_FLAG=""
+          if [ "$IS_DRAFT" = "true" ]; then
+            DRAFT_FLAG="--draft"
+          fi
+          gh release create "$RELEASE_TAG" \
+            $DRAFT_FLAG \
+            --title "Karasu (烏) ${RELEASE_TAG} — ${LINUX_VERSION}-Karasu-烏.perfx" \
+            --generate-notes \
+            "$OUT_DIR"/*.zip \
+            "$OUT_DIR"/build-report-*.json \
+            "$OUT_DIR/SHA256SUMS.txt"

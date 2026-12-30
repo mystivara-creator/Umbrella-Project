@@ -77,6 +77,18 @@ class RepackGkiBootV4Tests(unittest.TestCase):
                 repack_boot_v4(stock, oversized, out)
             self.assertFalse(out.exists())
 
+    def test_rejects_boot_partition_overflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            stock = base / "boot_b.img"
+            image = base / "Image"
+            out = base / "out.img"
+            stock.write_bytes(make_stock_boot_v4())
+            image.write_bytes(make_arm64_image(2 * 1024 * 1024))
+            with self.assertRaisesRegex(ValueError, "boot partition limit"):
+                repack_boot_v4(stock, image, out, max_boot_mib=1.0)
+            self.assertFalse(out.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Load pinned Linux version from manifest
+        id: load_meta
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, pathlib
+          data = json.loads(pathlib.Path("config/sources/kernel-source.json").read_text(encoding="utf-8"))
+          linux_ver = data["components"]["common_kernel"]["linux_version"]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"linux_version={linux_ver}\n")
+          print(f"Pinned common_kernel linux_version={linux_ver}")
+          PYEOF
+
       - name: Resolve and download verified kernel Image artifact
         id: fetch_image
         run: |
@@ -46,43 +58,79 @@ jobs:
           DL_DIR="$RUNNER_TEMP/kernel-artifact"
           mkdir -p "$DL_DIR"
 
-          ARTIFACT_PREFIX="umbrella-kunzite-gki_boot_only-${ROOT_VARIANT}-"
+          NEW_PREFIX="umbrella-kunzite-gki_boot_only-${ROOT_VARIANT}-lto_none-"
+          LEGACY_PREFIX="umbrella-kunzite-gki_boot_only-${ROOT_VARIANT}-"
+          RUN_ID=""
+          ARTIFACT_NAME=""
+          MATCHED_PREFIX=""
+
           if [ -n "$SOURCE_RUN_ID" ]; then
+            RUN_CONCLUSION="$(gh api "repos/${{ github.repository }}/actions/runs/${SOURCE_RUN_ID}" --jq '.conclusion')"
+            if [ "$RUN_CONCLUSION" != "success" ]; then
+              echo "FATAL: Workflow run ${SOURCE_RUN_ID} did not succeed (conclusion=${RUN_CONCLUSION}); refusing to package unverified kernel." >&2
+              exit 1
+            fi
             RUN_ID="$SOURCE_RUN_ID"
             ARTIFACT_NAME="$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts" \
-              --jq ".artifacts[] | select(.expired == false and (.name | startswith(\"${ARTIFACT_PREFIX}\"))) | .name" | head -n 1)"
+              --jq ".artifacts[] | select(.expired == false and ((.name | startswith(\"${NEW_PREFIX}\")) or ((.name | startswith(\"${LEGACY_PREFIX}\")) and ((.name | contains(\"-lto_thin-\")) | not)))) | .name" | head -n 1)"
           else
-            FOUND="$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
-              --jq ".artifacts[] | select(.expired == false and (.name | startswith(\"${ARTIFACT_PREFIX}\"))) | \"\(.workflow_run.id) \(.name)\"" | head -n 1)"
-            RUN_ID="$(printf '%s' "$FOUND" | awk '{print $1}')"
-            ARTIFACT_NAME="$(printf '%s' "$FOUND" | awk '{print $2}')"
+            CANDIDATE_RUNS="$(gh api "repos/${{ github.repository }}/actions/runs?branch=main&status=success&per_page=30" \
+              --jq '.workflow_runs[] | select(.conclusion == "success") | .id')"
+            for rid in $CANDIDATE_RUNS; do
+              FOUND_NAME="$(gh api "repos/${{ github.repository }}/actions/runs/${rid}/artifacts" \
+                --jq ".artifacts[] | select(.expired == false and ((.name | startswith(\"${NEW_PREFIX}\")) or ((.name | startswith(\"${LEGACY_PREFIX}\")) and ((.name | contains(\"-lto_thin-\")) | not)))) | .name" | head -n 1)"
+              if [ -n "$FOUND_NAME" ]; then
+                RUN_ID="$rid"
+                ARTIFACT_NAME="$FOUND_NAME"
+                break
+              fi
+            done
           fi
 
           if [ -z "${RUN_ID:-}" ] || [ -z "${ARTIFACT_NAME:-}" ]; then
-            echo "FATAL: No non-expired artifact matching '${ARTIFACT_PREFIX}*' found. Run 'Karasu Build — KSU-Next Built-in' or 'Karasu Build — Vanilla' first." >&2
+            echo "FATAL: No non-expired artifact from a successful main build matching '${NEW_PREFIX}*' found. Run 'Karasu Build — KSU-Next Built-in' or 'Karasu Build — Vanilla' first." >&2
             exit 1
           fi
 
-          echo "Downloading artifact '${ARTIFACT_NAME}' from run ${RUN_ID}..."
+          if [[ "$ARTIFACT_NAME" == "${NEW_PREFIX}"* ]]; then
+            MATCHED_PREFIX="$NEW_PREFIX"
+          else
+            MATCHED_PREFIX="$LEGACY_PREFIX"
+          fi
+
+          echo "Downloading verified artifact '${ARTIFACT_NAME}' from successful run ${RUN_ID}..."
           gh run download "$RUN_ID" --name "$ARTIFACT_NAME" --dir "$DL_DIR"
           test -f "$DL_DIR/Image"
 
-          SRC_SHA="${ARTIFACT_NAME#${ARTIFACT_PREFIX}}"
+          SRC_SHA="${ARTIFACT_NAME#${MATCHED_PREFIX}}"
           SHORT_SHA="${SRC_SHA:0:7}"
           echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "image_path=${DL_DIR}/Image" >> "$GITHUB_OUTPUT"
+          echo "report_path=${DL_DIR}/umbrella-build-report.json" >> "$GITHUB_OUTPUT"
 
-      - name: Verify ARM64 Image header & Qualcomm ABL < 36 MiB limit
+      - name: Verify Phase E report, ARM64 Image header & Qualcomm ABL < 36 MiB limit
         run: |
-          python3 - "${{ steps.fetch_image.outputs.image_path }}" <<'PYEOF'
-          import pathlib, struct, sys
-          b = pathlib.Path(sys.argv[1]).read_bytes()
+          python3 - "${{ steps.fetch_image.outputs.image_path }}" "${{ steps.fetch_image.outputs.report_path }}" "${{ steps.load_meta.outputs.linux_version }}" <<'PYEOF'
+          import json, pathlib, struct, sys
+          img_path = pathlib.Path(sys.argv[1])
+          report_path = pathlib.Path(sys.argv[2])
+          linux_version = sys.argv[3]
+          expected_banner = f"{linux_version}-Karasu-烏.perfx"
+
+          assert report_path.is_file(), "Missing umbrella-build-report.json in kernel artifact; refusing to package"
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          assert report.get("build_verification_passed") is True, "Phase E build_verification_passed is not true"
+          assert report.get("compatibility_verified") is True, "Phase E compatibility_verified is not true"
+          assert report.get("arm64_image", {}).get("under_abl_limit") is True, "Phase E ABL limit check not true"
+          assert report.get("stock_gki_abi", {}).get("compatible") is True, "Phase E stock GKI ABI check not true"
+
+          b = img_path.read_bytes()
           assert len(b) >= 64 and b[0x38:0x3C] == b"ARMd", "Not an uncompressed ARM64 Image"
           _, img_size, _ = struct.unpack_from("<QQQ", b, 8)
-          print(f"Verified ARM64 Image: file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB")
+          print(f"Verified ARM64 Image: file={len(b)/1048576:.2f} MiB | hdr_image_size={img_size/1048576:.2f} MiB | banner={expected_banner}")
           assert img_size < 36 * 1048576, f"hdr_image_size {img_size/1048576:.2f} MiB exceeds 36 MiB ABL limit"
-          assert "6.6.144-Karasu-烏.perfx".encode("utf-8") in b, "Missing Karasu release banner in Image"
+          assert expected_banner.encode("utf-8") in b, f"Missing Karasu release banner ({expected_banner}) in Image"
           PYEOF
 
       - name: Assemble SHA-pinned AnyKernel3 flashable ZIP (kunzite GKI boot-only)
@@ -135,7 +183,7 @@ jobs:
           flash_boot;
           EOF
 
-          ZIP_NAME="Karasu-6.6.144-kunzite-${ROOT_VARIANT}-AK3-${{ steps.fetch_image.outputs.short_sha }}.zip"
+          ZIP_NAME="Karasu-${{ steps.load_meta.outputs.linux_version }}-kunzite-${ROOT_VARIANT}-AK3-${{ steps.fetch_image.outputs.short_sha }}.zip"
           (cd "$AK3_DIR" && zip -r9 "$OUT_DIR/$ZIP_NAME" . -x '*.git*')
           (cd "$OUT_DIR" && sha256sum "$ZIP_NAME" > SHA256SUMS.txt)
           cat "$OUT_DIR/SHA256SUMS.txt"

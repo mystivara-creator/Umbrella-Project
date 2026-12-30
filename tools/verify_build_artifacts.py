@@ -248,6 +248,18 @@ def verify_gki_boot_only(
         "mode": "gki_boot_only",
         "module_sig_protect_disabled_for_stock_dlkm": True,
     }
+    if manifest.get("gki_module_trust") and image_path.is_file():
+        from gki_module_trust import inspect_image
+        try:
+            module_trust_report.update(
+                inspect_image(
+                    image_path,
+                    manifest["gki_module_trust"],
+                    allow_sig_protect_disabled=True,
+                )
+            )
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            errors.append(f"GKI stock module trust check failed: {exc}")
 
     symvers_report: dict[str, object] = {}
     if not gki_symvers_path.is_file():

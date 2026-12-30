@@ -92,6 +92,19 @@ def audit_source_manifest(data: dict, repo_root: Path = ROOT) -> None:
         if not isinstance(flags, list) or not any(f.startswith("--define=FACTORY_BUILD=") for f in flags):
             raise ValueError("bazel_flags must define FACTORY_BUILD for MiCode kernel_config.bzl")
 
+        ksu_next = data.get("ksu_next")
+        if ksu_next is not None:
+            if not isinstance(ksu_next, dict):
+                raise ValueError("ksu_next must be an object when present")
+            for field in ("repository", "tag", "commit"):
+                if not isinstance(ksu_next.get(field), str) or not ksu_next[field].strip():
+                    raise ValueError(f"ksu_next missing required string field: {field}")
+            if not SHA1_RE.fullmatch(ksu_next["commit"]):
+                raise ValueError(f"ksu_next commit must be a 40-hex SHA-1: {ksu_next['commit']}")
+            vcode = ksu_next.get("version_code")
+            if not isinstance(vcode, int) or isinstance(vcode, bool) or vcode <= 0:
+                raise ValueError(f"ksu_next version_code must be a positive integer: {vcode!r}")
+
         in_repo = data.get("in_repo_tree")
         if in_repo is not None:
             if not isinstance(in_repo, dict):

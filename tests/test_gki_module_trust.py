@@ -44,6 +44,25 @@ class GkiModuleTrustTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "configuration"):
             self.inspect(self.cert, self.config.replace(self.policy["kernel_certificate_path"], "certs/unqualified.pem"))
 
+    def test_boot_only_mode_verifies_cert_with_sig_protect_disabled(self):
+        boot_only_cfg = self.config.replace(
+            "CONFIG_MODULE_SIG_PROTECT=y",
+            "# CONFIG_MODULE_SIG_PROTECT is not set",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            image = Path(tmp) / "Image"
+            image.write_bytes(b"synthetic-image" + self.cert + b"IKCFG_ST"
+                              + gzip.compress(boot_only_cfg.encode()) + b"IKCFG_ED")
+            report = inspect_image(image, self.policy, allow_sig_protect_disabled=True)
+            self.assertTrue(report["qualified_stock_certificate_present"])
+            self.assertTrue(report["module_sig_protect_disabled_for_stock_dlkm"])
+
+            # Missing embedded cert must still fail in boot-only mode
+            image.write_bytes(b"synthetic-image" + b"IKCFG_ST"
+                              + gzip.compress(boot_only_cfg.encode()) + b"IKCFG_ED")
+            with self.assertRaisesRegex(ValueError, "absent from built Image"):
+                inspect_image(image, self.policy, allow_sig_protect_disabled=True)
+
 
 if __name__ == "__main__":
     unittest.main()
