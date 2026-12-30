@@ -28,8 +28,8 @@ Perubahan dilakukan satu subsistem per iterasi, dengan provenance patch, review 
 - **Iterasi 4:** tuning writeback diuji A/B pada clock yang sama. Snapshot mencatat penurunan waktu sequential write 5,37%, read 9,39%, dan random-4K p95 15,44% pada kondisi pengujian tersebut. Hasil ini bukan jaminan peningkatan untuk semua workload.
 - **Iterasi 5:** backport ratelimited memcg statistics flush pada reclaim.
 - **Iterasi 6:** backport compaction target-order limit.
-- **Iterasi 7:** backport zsmalloc handle-size-aware class lookup untuk menyelaraskan lookup class dengan ukuran alokasi aktual.
-- Kandidat Iterasi 7 telah melewati workflow build pada commit `70d8021`; boot/stress/thermal/battery validation untuk kandidat terbaru masih harus direkam.
+- **Iterasi 7 (`v0.5.0`):** backport zsmalloc handle-size-aware class lookup untuk menyelaraskan lookup class dengan ukuran alokasi aktual; hardware-verified boot (450 modul, 0 error dmesg, seluruh 17 key CoreFlow aktif).
+- **Iterasi 8 (`v0.5.1`):** backport KMI-safe `.c`-only `sched/fair` asymmetric-capacity load balance dan `mm/filemap` folio lock wakeup fix + paket AnyKernel3 ZIP; hardware-verified 11j41m daily uptime (450 modul, 0 Oops/BUG/panic/OOM, ZRAM `3.02x`, matched-clock `1.9008 GHz`: read `-5.27%`, rand4k p95 `-15.38%` vs Iterasi 7).
 
 ## F4 — Optional CoreFlow integration — contract/code present, hardware acceptance pending
 

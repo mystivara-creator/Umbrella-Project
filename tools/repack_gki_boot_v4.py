@@ -26,7 +26,9 @@ def repack_boot_v4(
     kernel_image: Path,
     output_boot: Path,
     max_abl_mib: float = 36.0,
+    max_boot_mib: float = 0.0,
 ) -> dict:
+    stock_size = stock_boot.stat().st_size
     stock_hdr = bytearray(stock_boot.read_bytes()[:PAGE_SIZE])
     if len(stock_hdr) < PAGE_SIZE:
         raise ValueError("Stock boot image is smaller than 4096 bytes")
@@ -60,6 +62,18 @@ def repack_boot_v4(
 
     padded_kernel = kernel_bytes + (b"\x00" * (align_up(len(kernel_bytes)) - len(kernel_bytes)))
     out_bytes = bytes(stock_hdr) + padded_kernel
+
+    if max_boot_mib > 0 and len(out_bytes) > int(max_boot_mib * 1024 * 1024):
+        raise ValueError(
+            f"Repacked boot.img ({len(out_bytes) / 1048576:.2f} MiB) exceeds "
+            f"boot partition limit ({max_boot_mib:.1f} MiB)"
+        )
+    if stock_size >= 16 * 1024 * 1024 and len(out_bytes) > stock_size:
+        raise ValueError(
+            f"Repacked boot.img ({len(out_bytes)} bytes) exceeds "
+            f"stock boot partition dump size ({stock_size} bytes)"
+        )
+
     output_boot.write_bytes(out_bytes)
 
     return {
@@ -84,6 +98,12 @@ def main() -> int:
         default=36.0,
         help="Reject ARM64 Images with header image_size >= this MiB limit (default: 36.0; 0 disables)",
     )
+    parser.add_argument(
+        "--max-boot-mib",
+        type=float,
+        default=0.0,
+        help="Optional maximum repacked boot.img size in MiB (default: 0 disables explicit cap; >=16 MiB stock dumps are always bounded)",
+    )
     args = parser.parse_args()
 
     try:
@@ -92,6 +112,7 @@ def main() -> int:
             Path(args.kernel_image),
             Path(args.output),
             max_abl_mib=args.max_abl_mib,
+            max_boot_mib=args.max_boot_mib,
         )
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

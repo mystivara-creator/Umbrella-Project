@@ -5,7 +5,10 @@ on:
     branches: [main]
     paths:
       - 'interfaces/**'
+      - 'config/backports/**'
+      - 'config/compatibility/**'
       - 'config/devices/**'
+      - 'config/kernel/**'
       - 'config/sources/**'
       - 'config/keys/**'
       - 'config/testing/**'
@@ -17,7 +20,10 @@ on:
     branches: [main]
     paths:
       - 'interfaces/**'
+      - 'config/backports/**'
+      - 'config/compatibility/**'
       - 'config/devices/**'
+      - 'config/kernel/**'
       - 'config/sources/**'
       - 'config/keys/**'
       - 'config/testing/**'
@@ -39,9 +45,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate foundation metadata
-        run: python3 tools/validate_foundation.py
-      - name: Validate CoreFlow capability contract & KMI-safe patch
-        run: python3 tools/validate_coreflow_contract.py
+      - name: Validate foundation, device, source, region & CoreFlow gates
+        run: |
+          python3 tools/validate_foundation.py
+          python3 tools/validate_device_baseline.py
+          python3 tools/validate_coreflow_contract.py
+          python3 tools/source_audit.py
+          python3 tools/validate_regions.py
+      - name: Static syntax & shellcheck audit
+        run: |
+          python3 -m py_compile tools/*.py tests/*.py
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck -s sh tools/*.sh
+          fi
       - name: Run build and ABI regression tests
         run: python3 -m unittest discover -s tests -v

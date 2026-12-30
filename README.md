@@ -57,7 +57,7 @@ It also provides an optional, strictly read-only sysfs interface (`/sys/kernel/u
 | **Network Stack** | Default `cubic` | **`bbr`** congestion control + **`fq`** default qdisc |
 | **UFS Writeback Throttling** | `CONFIG_BLK_WBT_MQ` enabled | **Disabled (`wbt_mq=0`)** — lets vendor `cpq` handle UFS QoS (`-5.37%` write, `-9.39%` read, `-15.44%` rand4k p95 in matched-clock A/B) |
 | **Power & RCU** | Stock defaults | `WQ_POWER_EFFICIENT_DEFAULT=y`, `RCU_NOCB_CPU_DEFAULT_ALL=y`, `RCU_LAZY` active |
-| **Memory Management (MM)** | Stock `6.6.118` MM | KMI-safe `.c`-only backports: ratelimited `memcg` stats flush in reclaim, `compaction` target-order limit, `zsmalloc` handle-size class lookup |
+| **Memory & Scheduler** | Stock `6.6.118` MM/Sched | KMI-safe `.c`-only backports: ratelimited `memcg` stats flush, `compaction` target-order limit, `zsmalloc` handle-size lookup, `sched/fair` big.LITTLE capacity balance, and `mm/filemap` folio lock wakeup fix |
 | **CoreFlow Telemetry** | None | Read-only `/sys/kernel/umbrella/{version,capabilities}` (v1 contract) |
 
 ---
